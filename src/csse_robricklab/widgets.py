@@ -78,6 +78,8 @@ def explorer(replay):
             image.value = buffer.getvalue()
 
             lines = [f"{replay.data.time:.2f} s   |   {len(rows)} contact points"]
+            if replay.stability:
+                lines.append(replay.stability.summary())
             for (a, b, face), (count, load) in summary(rows).items():
                 lines.append(f"{a} / {b}  {face}   |   {count} points   |   {load:.4f} N normal")
             if selected is not None:

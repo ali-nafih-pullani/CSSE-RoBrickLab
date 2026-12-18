@@ -48,7 +48,8 @@ def add_pad(wrist):
                   quat="1 1 0 0", rgba="0 0 0 0")
 
 
-def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center=BASE, fixed=()):
+def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center=BASE, fixed=(),
+                payload_x=None):
     root = ET.parse(ASSETS / "ur5e.xml").getroot()
     root.remove(root.find("keyframe"))
     root.find("compiler").set("meshdir", str(ASSETS / "assets"))
@@ -97,6 +98,10 @@ def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center
         add_brick(world, f"fixed_{index}", brick, center)
     base = add_brick(world, "support", stack.base, support_center)
     piece = add_brick(world, "piece", stack.piece, pickup_center)
+    if payload_x is not None:
+        # A rigidly attached point mass, initially empty during pickup and seating.
+        payload = ET.SubElement(piece, "body", name="payload", pos=vec([payload_x, 0, 0]))
+        ET.SubElement(payload, "inertial", pos="0 0 0", mass="0", diaginertia="0 0 0")
     for body, name, pos in [
         (piece, "pickup", [0, 0, HEIGHT / 2 + STUD]),
         (piece, "bottom", [0, 0, -HEIGHT / 2]),
@@ -109,12 +114,25 @@ def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center
     if tool == "pad":
         welds.insert(0, ("grip", "tool", "pickup"))
     for name, first, second in welds:
-        ET.SubElement(equality, "weld", name=name, site1=first, site2=second,
-                      active="false", solref=".005 1", torquescale="1")
+        weld = ET.SubElement(equality, "weld", name=name, site1=first, site2=second,
+                             active="false", solref=".005 1", torquescale="1")
+        if name == "snap" and payload_x is not None:
+            # The default soft weld bends by tens of degrees under the test load.
+            weld.set("solimp", ".9999 .9999 .001")
     return mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
 
 
+def set_payload_mass(model, mass_kg):
+    """Recompute mass-dependent constants without resetting the live robot pose."""
+    payload = model.body("payload")
+    if payload.mass[0] != mass_kg:
+        payload.mass[0] = mass_kg
+        mj.mj_setConst(model, mj.MjData(model))
+
+
 def reset(model, data):
+    if mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY, "payload") >= 0:
+        set_payload_mass(model, 0.)
     mj.mj_resetData(model, data)
     data.qpos[:6] = HOME
     data.ctrl[:6] = HOME

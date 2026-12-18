@@ -1,6 +1,7 @@
 """One pick, transfer and release. Snap requires planned overlap and measured alignment."""
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import mujoco as mj
 import numpy as np
@@ -8,6 +9,9 @@ import numpy as np
 from .bricks import HEIGHT, STUD, Stack
 from .robot import move
 from .scene import BASE, PICK, build_model, reset
+
+if TYPE_CHECKING:
+    from .mechanics import Stability
 
 
 @dataclass(frozen=True)
@@ -43,13 +47,38 @@ class Result:
     pickup: Error
     placement: Error | None
     final: Error
+    stability: "Stability | None" = None
+
+
+def finish_placement(trial, outcome, mark, observe):
+    """Only test a successful snap, once the tool has cleared the piece."""
+    m, d = trial.model, trial.data
+    final = measure(d, "bottom", "target")
+    stability = None
+    if outcome == "assembled" and not final.fits():
+        outcome = "unstable"
+    if outcome == "assembled" and trial.overhang is not None:
+        stability = trial.overhang.evaluate(m, d, mark, observe)
+        if trial.overhang.breakable and stability.solution is None:
+            outcome = "unresolved load"
+        elif stability.applied:
+            final = measure(d, "bottom", "target")
+            if not d.eq_active[m.equality("snap").id]:
+                outcome = "broken snap"
+            elif not final.fits():
+                outcome = "unstable"
+    mark("finish")
+    return outcome, final, stability
 
 
 class Experiment:
-    def __init__(self, stack=Stack(), *, pickup_center=PICK, support_center=BASE, fixed=()):
+    def __init__(self, stack=Stack(), *, pickup_center=PICK, support_center=BASE, fixed=(),
+                 overhang=None):
         self.stack = stack
+        self.overhang = overhang
+        payload_x = overhang.payload_x(stack, fixed) if overhang else None
         self.model = build_model(stack, pickup_center=pickup_center,
-                                 support_center=support_center, fixed=fixed)
+                                 support_center=support_center, fixed=fixed, payload_x=payload_x)
         self.data = mj.MjData(self.model)
         reset(self.model, self.data)
 
@@ -93,14 +122,11 @@ class Experiment:
         d.eq_active[snap] = self.stack.overlap > 0 and error.fits()
         mark("release")
         go(place + lift, .7, yaw)
-        mark("finish")
-        final = measure(d, "bottom", "target")
         if not self.stack.overlap:
             outcome = "no overlap"
         elif not d.eq_active[snap]:
             outcome = "missed snap"
-        elif not final.fits():
-            outcome = "unstable"
         else:
             outcome = "assembled"
-        return Result(outcome, pickup, error, final)
+        outcome, final, stability = finish_placement(self, outcome, mark, observe)
+        return Result(outcome, pickup, error, final, stability)

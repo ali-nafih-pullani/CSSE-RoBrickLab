@@ -38,6 +38,17 @@ def motion_steps(model, seconds):
     return round(steps)
 
 
+def hold(model, data, steps, observe=None, *, stride=20):
+    """Keep actuator commands fixed and optionally sample the motion."""
+    if not observe:
+        mj.mj_step(model, data, nstep=steps)
+    else:
+        for start in range(0, steps, stride):
+            mj.mj_step(model, data, nstep=min(stride, steps - start))
+            observe(model, data)
+    mj.mj_forward(model, data)
+
+
 def move(model, data, xyz, duration, yaw=0.0, observe=None):
     """Smooth joint targets, then hold still while the position servos settle."""
     steps = motion_steps(model, duration)

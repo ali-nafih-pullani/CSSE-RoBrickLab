@@ -6,6 +6,7 @@ import mujoco as mj
 from PIL import Image, ImageDraw
 
 from .gripper import opening, pad_forces
+from .inspection import payload_marker
 from .replay import Replay
 from .theme import BLACK, MUTED, WHITE, font
 
@@ -28,7 +29,7 @@ def record(experiment, strategy, path):
     tool = "Parallel jaws" if jaws else "Suction pad"
     phases = {"start": "Approach", "pickup": "Lift", "grasp": "Lift",
               "lift": "Transfer", "transfer": "Lower", "press": "Release",
-              "release": "Retract", "finish": "Inspect"}
+              "release": "Retract", "load": "Load", "finish": "Inspect"}
     frames = []
     title = font(15, bold=True)
     small = font(12, bold=True)
@@ -37,7 +38,9 @@ def record(experiment, strategy, path):
         def capture(final=False):
             stage = replay.result.outcome.capitalize() if final else phases[replay.stage]
             camera = "bench"
-            if final and replay.result.placement is not None:
+            if replay.stability:
+                camera = "overhang"
+            elif final and replay.result.placement is not None:
                 camera = "stack"
             elif not final and data.site("tool").xpos[2] < .035:
                 if replay.stage in ("start", "pickup", "grasp"):
@@ -48,11 +51,19 @@ def record(experiment, strategy, path):
             panel = Image.new("RGB", (832, 328), BLACK)
             draw = ImageDraw.Draw(panel)
             draw.text((16, 11), f"UR5e   /   {tool}   /   {stage}", fill=WHITE, font=title)
-            label = {"bench": "Workbench", "pickup": "Pickup", "stack": "Placement"}[camera]
-            draw.text((400, 11), label, fill=WHITE, font=title)
+            if replay.stability:
+                s = replay.stability
+                mode = "Applied" if s.applied else "Test"
+                label = f"{mode} {s.mass_g:g} g at {s.arm_mm:g} mm  /  {s.verdict}"
+            else:
+                label = {"bench": "Workbench", "pickup": "Pickup", "stack": "Placement"}[camera]
+            draw.text((400, 11), label, fill=WHITE, font=small if replay.stability else title)
             draw.text((812, 11), f"{data.time:.1f} s", anchor="ra", fill=WHITE, font=title)
             panel.paste(frame(renderer, data, "arm").crop((32, 0, 416, 252)), (0, 40))
-            panel.paste(frame(renderer, data, camera), (384, 40))
+            detail = frame(renderer, data, camera)
+            if replay.stability:
+                payload_marker(detail, renderer.scene, data, replay.stability)
+            panel.paste(detail, (384, 40))
 
             if jaws:
                 grip = ("PAD CONTACT", min(pad_forces(model, data)) > 0)
@@ -69,9 +80,15 @@ def record(experiment, strategy, path):
                           font=small, fill=color)
             frames.append(panel)
 
-        for tick in range(0, round(replay.times[-1] * 1000), 120):
+        end = replay.times[replay.stages.get("load", -1)]
+        for tick in range(0, round(end * 1000), 120):
             replay.at_time(tick / 1000)
             capture()
+        if "load" in replay.stages:
+            # The initial tip can finish within one ordinary 120 ms frame.
+            for frame_id in range(replay.stages["load"], replay.stages["finish"], 5):
+                replay.seek(frame_id)
+                capture()
         replay.seek("finish")
         capture(final=True)
 

@@ -1,61 +1,59 @@
-# From a successful snap to a connection that can break
+# Test a two-brick connection in MuJoCo
 
-**Today** the robot checks whether it placed the brick well enough to snap. **The proposed next step** asks whether the stud connections can still hold after each change in load.
+Use the robot to seat an overhanging brick, then test a load after the tool lifts away. The lower 2×4 is clamped. The upper 2×4 extends three columns along +X, leaving two studs engaged and six clutch contacts. The [RoBrickLab fixture](overhang/fixture.hpp) assumes full seating, a 2.32 g upper brick and gravity of 9.81 m/s².
 
-The [Python solver](overhang/README.md#try-a-load-in-python) now checks the fixed pair independently. At 20 mm past the edge it predicts a hold at 80 g and an overload at 82 g. MuJoCo still keeps the weld active at both loads.
+## Compare the three modes
 
-## Compare the two paths
+After [project setup](../README.md#quick-start), run `./lab solver` once to [build and verify the optional module](overhang/README.md#repeat-the-experiment). The default geometric mode runs without it.
 
-A *weld* is MuJoCo's way of keeping two objects together. The left path decides when to turn it on. The right path also decides when to turn it off.
+| Command | Expected result |
+| --- | --- |
+| `./lab demo --column 3` | Original geometric snap, no strength check |
+| `./lab demo --mode predict --mass-g 82` | Assembled, with a hypothetical overload |
+| `./lab demo --mode bricksim --mass-g 80` | Load applied, snap holds |
+| `./lab demo --mode bricksim --mass-g 81.043` | Snap holds at relaxation 0.00099336 |
+| `./lab demo --mode bricksim --mass-g 81.044` | Snap releases at relaxation 0.00100466 |
+| `./lab demo --mode bricksim --mass-g 80 --arm-mm 24` | Same 80 g farther out, snap releases |
 
-```text
-          CURRENT PLACEMENT                       PROPOSED EXTENSION
+Add `--tool jaws` to use the parallel jaws. The two solver modes select column 3 automatically. Both accept finite, nonnegative `--mass-g` and `--arm-mm`. The defaults are 0 g and 20 mm beyond the support edge. Other brick geometries and extra supports fall outside this fixture.
 
-            UR5e controller                        UR5e controller
-                   │                                      │
-                   ▼                                      ▼
-       ┌───────────────────────┐              ┌─────────────────────────┐
-       │        MuJoCo         │              │         MuJoCo          │
-       │ Arm and gripper move  │              │ Arm and gripper move    │
-       │ Bricks touch and move │              │ Gravity and collisions  │
-       └───────────┬───────────┘              │ move the bricks         │
-                   │                          └────────────┬────────────┘
-         At placement time                                 │
-                   ▼                          At placement, use the same
-          Do studs overlap?                   seating checks on the left
-           Is the pose close?                              │
-        Jaw press in range too?                            ▼
-             /           \                    ┌─────────────────────────┐
-           Yes            No                  │ Track every connection  │
-            │              │                  │ Which bricks touch?     │
-            ▼              ▼                  │ Which studs engage?     │
-       Turn on weld    Leave loose            └────────────┬────────────┘
-            │              │                               │
-            └──────┬───────┘                    Positions, forces and
-                   │                              turning effects
-                   ▼                                       ▼
-       ┌───────────────────────┐              ┌─────────────────────────┐
-       │ Release and lift away │              │ BrickSim-style solver   │
-       │ Check the final pose  │              │ Share loads among studs │
-       │ A load cannot trigger │              │ Allow small bends       │
-       │ a weld release        │              │ Check grip and balance  │
-       └───────────┬───────────┘              └────────────┬────────────┘
-                   │                                       ▼
-                   │                              Can it still hold?
-                   │                                /             \
-                   │                              Yes              No
-                   │                               │                │
-                   │                           Keep weld     Release weld
-                   │                               │                │
-                   │                               └────────┬───────┘
-                   ▼                                        ▼
-           Next MuJoCo step                        Next MuJoCo step
-                                                Recheck as loads change
+### Watch the release
+
+```bash
+./lab demo --mode bricksim --mass-g 82 --viewer
+./lab demo --mode bricksim --mass-g 82 --gif outputs/overhang.gif
 ```
 
-The proposed diagram shows one connection and a successful calculation. If the calculation fails to finish, record an unknown result and investigate it. A numerical failure alone gives no evidence that a brick broke.
+Select **4 Side** and **Load** in the viewer. The white arrow shows the added mass. Use the arrow keys to step through the tip or **Space** to play. **M** switches between the seated BrickSim prediction and the current MuJoCo contacts. The GIF slows the load stage to show the tip. In prediction mode, choose **Finish** to read the hypothetical result.
 
-## What the repository does today
+### Run from Python
+
+```python
+from csse_robricklab.assembly import Experiment
+from csse_robricklab.bricks import Stack
+from csse_robricklab.mechanics import Overhang
+
+for grams in (40, 80, 82):
+    load = Overhang(mass_g=grams, arm_mm=20, breakable=True)
+    trial = Experiment(Stack(column=3), overhang=load)
+    result = trial.run()
+    print(grams, result.outcome, result.final.angle_deg)
+    if result.stability:
+        print(result.stability.verdict, result.stability.moment_nmm)
+```
+
+Use `breakable=False` for prediction only. The same `overhang` argument works with `JawExperiment`. A failed placement skips the load and returns `stability=None`. An unresolved numerical solve gives `verdict="unknown"`, records `stability.error`, and leaves the snap and mass unchanged. Successful calculations expose the [native diagnostics](overhang/README.md#read-and-check-the-files) on `stability.solution`.
+
+## How the load reaches the brick
+
+1. After a successful snap and retraction, the [overhang check](../src/csse_robricklab/mechanics/overhang.py) calls the C++ solver once for the prescribed static load. The displayed moment includes the upper brick's weight. At 80 g and 20 mm the total is **15.880 N·mm** about the support edge.
+2. In breakable mode, MuJoCo adds a point mass rigidly attached to the upper brick at mid-height and centred across its width. At a 20 mm arm it sits **11.9 mm from the upper brick's centre**. The simulation [recomputes model constants after changing mass](https://mujoco.readthedocs.io/en/3.4.0/programming/simulation.html#mjmodel-changes), so the added weight and inertia follow the brick after detachment. The point has no collision shape. The snap uses higher impedance in this mode to keep the seated pose under load.
+3. The [native decision](overhang/load.hpp) requires convergence, settled normal forces and certification. Relaxation above 0.001 releases the snap. At 80 g the busiest contact reaches 100% utilization and the connection still holds.
+4. MuJoCo advances another half second with box collisions active. A broken connection stays off until a fresh trial. Replay restores the point mass as well as the snap when seeking. The panel retains the prediction for the seated pose throughout the fall.
+
+Run `./lab test -q tests/test_solver.py tests/test_overhang.py` after building. The 0.001 g bracket describes the numerical sweep. [Physical validation](README.md#3-check-a-prediction-with-fresh-bricks) is still needed.
+
+## Placement rules
 
 | Question | Current rule | Where to look |
 | --- | --- | --- |
@@ -67,13 +65,11 @@ The proposed diagram shows one connection and a successful calculation. If the c
 
 The two uses of **0.70 N** have different meanings. The jaw check measures the total downward press at placement. BrickSim uses about 0.70 N as a starting estimate of grip at **one** internal contact. Copying that number into a MuJoCo friction setting would also mix a force in newtons with a unitless coefficient.
 
-## A practical route to integration
+## Further work for moving loads and larger structures
 
-### 1. Predict without changing motion
+The current calculation covers one prescribed load on a fixed pair. Robot impacts, loose supports, multiple load paths and progressive failure need further work.
 
-After a successful placement, record the grid positions, brick sizes, masses and every support. Start with the same fixed pair as the [overhang test](overhang/README.md). Ask the solver for its prediction alongside the existing placement result. Compare 0 g, 80 g and 82 g before letting that answer affect motion.
-
-### 2. Keep track of all the supports
+### Keep track of all the supports
 
 ```text
                     Beam
@@ -87,14 +83,14 @@ After a successful placement, record the grid positions, brick sizes, masses and
 
 A beam can send load through either pier. If the left joint breaks, the right joint may still hold. Recalculate the remaining connections before deciding what else comes loose. The two-brick test only covers one joint. A bridge needs a calculation for every brick in the connected group together.
 
-### 3. Pass the right loads to the solver
+### Pass the right loads to the solver
 
 - At rest, include each brick's weight and any external pushes. Record where each force acts. A 1 N push 20 mm from the edge adds 20 N·mm of turning effect.
 - During motion, include changes in linear and angular momentum. Use forces and moments in the same coordinate system and time interval. Count each load once. The artificial forces that keep an internal weld closed are already being solved for.
 - For a fixed base, include the opposing force and turning effect from its fixture. For a loose base, allow the whole assembly to tip. The [load calculation](overhang/load.hpp) assumes a clamp.
 - Keep the original load calculation available for comparison with [BrickSim's moving-body calculation](https://github.com/intelligent-control-lab/BrickSim/blob/f8521493083f5d17942f0acff7d33564ded8b846/native/modules/bricksim/physx/breakage.cppm#L932-L1004).
 
-### 4. Let the physics engine handle the fall
+### Release connections in a structure
 
 Give every brick that could fall a free joint. Prepare switchable [MuJoCo welds](https://mujoco.readthedocs.io/en/3.4.0/XMLreference.html#equality-weld) for candidate connections. Keep the list of stud connections separate from the welds that hold a group together.
 

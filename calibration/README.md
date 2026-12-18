@@ -6,7 +6,7 @@ In our first experiment, we fix the lower 2×4 brick, slide the upper one three 
 
 **Calibration** means using real measurements to choose values for a model. Here we reuse values from published experiments. We ran the calculation again and checked the results. We have yet to measure the strength of our own bricks.
 
-[Try a load in Python](overhang/README.md#try-a-load-in-python) · [See the 42 example rows](overhang/results/selected.csv) · [Compare today's MuJoCo steps with the proposed steps](mujoco.md)
+[Try a load in Python](overhang/README.md#try-a-load-in-python) · [See the 42 example rows](overhang/results/selected.csv) · [Run the overhang in MuJoCo](mujoco.md)
 
 ## The idea in one minute
 
@@ -80,4 +80,4 @@ Give each experiment its own folder under `calibration/`. Keep its question, set
 
 - [`overhang/`](overhang/README.md) contains the fixed-base test, examples and saved data.
 - [`bricksim/`](bricksim/README.md) contains the shared C++ solver, contact calculations and licence.
-- [`mujoco.md`](mujoco.md) explains how a future simulation could use these predictions.
+- [`mujoco.md`](mujoco.md) shows how the prediction controls a two-brick snap in MuJoCo.

@@ -128,11 +128,23 @@ Change one setting per run. Add `--viewer` to inspect the result.
 
 The model uses box contacts and visual studs. Welds simulate suction and attachment. The jaws grip by friction and require a support load of 0.20–0.70 N to attach. In the bridge, earlier placements stay fixed. These rules do not predict physical connection strength.
 
-### Check a brick load in Python
+### Test a breakable overhang
 
-Run `./lab solver` once to build BrickSim and check all 10,214 saved cases. Use `./lab solver --check` to repeat the checks. The solver runs separately from MuJoCo.
+The default `--mode geometric` keeps the original snap rules. To test connection strength with either gripper, [build the optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment) once. The build checks all 10,214 saved cases.
 
-[Try 80 g and 82 g](calibration/overhang/README.md#try-a-load-in-python) · [Calibration guide](calibration/README.md) · [Proposed MuJoCo steps](calibration/mujoco.md)
+```bash
+./lab solver
+./lab demo --mode predict --mass-g 82
+./lab demo --mode bricksim --mass-g 81.043
+./lab demo --mode bricksim --mass-g 81.044 --viewer
+./lab demo --mode bricksim --tool jaws --mass-g 80 --arm-mm 24
+```
+
+Both modes use a fixed 2×4 base and a 2×4 piece offset by three columns. **Predict** reports the static verdict and leaves motion unchanged. **BrickSim** adds the mass after the tool retracts and releases the snap on a certified overload. At the default 20 mm past the edge, 81.043 g holds and 81.044 g breaks in the model.
+
+In the viewer select **4 Side** and **Load**, then press **Space** to watch the response. Select **Finish** for the prediction-only result. **M** switches between BrickSim and MuJoCo contacts.
+
+[Two-brick simulation and Python examples](calibration/mujoco.md) · [Standalone solver](calibration/overhang/README.md#try-a-load-in-python) · [Calibration guide](calibration/README.md)
 
 ## Tests and recordings
 

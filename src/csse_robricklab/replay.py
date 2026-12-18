@@ -6,7 +6,7 @@ from copy import copy
 import mujoco as mj
 import numpy as np
 
-from .scene import reset
+from .scene import reset, set_payload_mass
 
 
 class Replay:
@@ -19,12 +19,14 @@ class Replay:
         self.stages = {}
         self._states = []
         self.index = 0
+        payload = mj.mj_name2id(self.model, mj.mjtObj.mjOBJ_BODY, "payload")
 
         def sample(model, data):
             state = np.empty(mj.mj_stateSize(model, mj.mjtState.mjSTATE_INTEGRATION))
             mj.mj_getState(model, data, state, mj.mjtState.mjSTATE_INTEGRATION)
-            # Jaw force limits change during a trial and belong to MjModel.
-            item = (state, model.actuator_forcerange.copy())
+            # Jaw limits and the added point mass belong to MjModel, not MjData.
+            mass = model.body_mass[payload] if payload >= 0 else None
+            item = (state, model.actuator_forcerange.copy(), mass)
             if self.times and data.time == self.times[-1]:
                 self._states[-1] = item
             else:
@@ -55,7 +57,9 @@ class Replay:
         if not 0 <= frame < len(self.times):
             raise IndexError(frame)
         self.index = frame
-        state, limits = self._states[frame]
+        state, limits, mass = self._states[frame]
+        if mass is not None:
+            set_payload_mass(self.model, mass)
         self.model.actuator_forcerange[:] = limits
         mj.mj_setState(self.model, self.data, state, mj.mjtState.mjSTATE_INTEGRATION)
         mj.mj_forward(self.model, self.data)
@@ -67,3 +71,10 @@ class Replay:
     @property
     def stage(self):
         return next(key for key in reversed(self.stages) if self.stages[key] <= self.index)
+
+    @property
+    def stability(self):
+        """Only show the static verdict from the point of evaluation onward."""
+        if self.stage in ("load", "return", "finish"):
+            return self.result.stability
+        return None

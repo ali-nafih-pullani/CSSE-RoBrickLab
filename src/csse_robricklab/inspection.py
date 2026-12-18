@@ -108,6 +108,33 @@ def project(scene, size, point):
                      size[1] / 2 - scale * (offset @ cam.up)])
 
 
+def payload_marker(image, scene, data, stability):
+    """Mark the invisible point mass and the direction of gravity through it."""
+    if not (stability and stability.applied and stability.mass_g):
+        return
+    mass = data.body("payload").xipos
+    end = project(scene, image.size, mass)
+    start = project(scene, image.size, mass + [0, 0, .014])
+    if end is None or start is None or not (0 <= end[0] < image.width and 0 <= end[1] < image.height):
+        return
+    draw = ImageDraw.Draw(image)
+    delta = end - start
+    length = np.linalg.norm(delta)
+    if length > 18:
+        unit = delta / length
+        side = 6 * np.array([-unit[1], unit[0]])
+        base = end - 14 * unit
+        line = [tuple(start), tuple(base)]
+        draw.line(line, fill=BLACK, width=5)
+        draw.line(line, fill=WHITE, width=3)
+        draw.polygon([tuple(end), tuple(base + side), tuple(base - side)], fill=WHITE, outline=BLACK)
+    else:
+        x, y = end
+        draw.ellipse((x-5, y-5, x+5, y+5), fill=WHITE, outline=BLACK)
+    draw.text((start[0], start[1]-7), f"{stability.mass_g:g} g", font=font(13, bold=True),
+              anchor="mb", fill=WHITE, stroke_width=2, stroke_fill=BLACK)
+
+
 def annotate(image, scene, rows, layers, selected=None):
     """Draw through surfaces so both sides of the grasp remain visible."""
     draw = ImageDraw.Draw(image)
@@ -153,4 +180,5 @@ def inspect_frame(replay, view="Brick", zoom=1., layers=None, selected=None):
         image = Image.fromarray(renderer.render())
         rows = contacts(replay.model, replay.data)
         annotate(image, renderer.scene, rows, layers, selected)
+        payload_marker(image, renderer.scene, replay.data, replay.stability)
         return image

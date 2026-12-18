@@ -1,15 +1,19 @@
 """Frictional pickup followed by a pose- and load-gated snap."""
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import mujoco as mj
 import numpy as np
 
-from .assembly import Error, measure
+from .assembly import Error, finish_placement, measure
 from .bricks import HEIGHT, STUD, Stack
 from .gripper import OPEN, command, pad_forces, normal_force
-from .robot import motion_steps, move
+from .robot import hold, motion_steps, move
 from .scene import build_model, reset
+
+if TYPE_CHECKING:
+    from .mechanics import Stability
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,7 @@ class JawResult:
     placement: Error | None
     load_n: float | None
     final: Error
+    stability: "Stability | None" = None
 
 
 def seating_check(overlap, error, load_n):
@@ -46,24 +51,21 @@ def seating_check(overlap, error, load_n):
 
 
 class JawExperiment:
-    def __init__(self, stack=Stack()):
+    def __init__(self, stack=Stack(), *, overhang=None):
         self.stack = stack
+        self.overhang = overhang
         self.width_mm = 2000 * stack.piece.half_size[1]
         if self.width_mm + .2 > OPEN * 1000:
             raise ValueError("Brick is too wide for the open jaws")
-        self.model = build_model(stack, tool="jaws")
+        payload_x = overhang.payload_x(stack) if overhang else None
+        self.model = build_model(stack, tool="jaws", payload_x=payload_x)
         self.data = reset(self.model, mj.MjData(self.model))
 
     def set_gap(self, gap_mm, limit_n=1., seconds=.3, observe=None):
         """Apply a jaw command while holding the current arm targets."""
         steps = motion_steps(self.model, seconds)
         command(self.model, self.data, gap_mm, limit_n)
-        stride = 20 if observe else steps
-        for start in range(0, steps, stride):
-            mj.mj_step(self.model, self.data, nstep=min(stride, steps - start))
-            if observe:
-                observe(self.model, self.data)
-        mj.mj_forward(self.model, self.data)
+        hold(self.model, self.data, steps, observe)
 
     def grasp(self, grip_n, observe=None):
         # Approach the sidewalls with clearance before applying the grip limit.
@@ -117,8 +119,5 @@ class JawExperiment:
         self.set_gap(OPEN * 1000, observe=observe)
         mark("release")
         go(place + up, .7, yaw)
-        mark("finish")
-        final = measure(d, "bottom", "target")
-        if d.eq_active[snap] and not final.fits():
-            outcome = "unstable"
-        return JawResult(outcome, pads, lift, error, load, final)
+        outcome, final, stability = finish_placement(self, outcome, mark, observe)
+        return JawResult(outcome, pads, lift, error, load, final, stability)

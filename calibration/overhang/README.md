@@ -52,7 +52,7 @@ Reuse the same solver for more loads. Each call starts fresh. Try `solver.solve(
 - `result.axial_n` gives the six pulls in newtons. `result.utilization` tells how much grip the busiest point uses. `result.relaxation` tells how much extra grip the joint needs. See [the decision rule](#5-decide-whether-the-connection-holds).
 - Bad input raises `ValueError`. An unfinished calculation raises `RuntimeError`. Neither gives a hold or overload decision.
 
-This tests one fixed pair. It leaves the MuJoCo robot and its attachment rules unchanged.
+This standalone calculation tests one fixed pair. To apply the same load after the robot assembles the pair, [run the MuJoCo overhang](../mujoco.md).
 
 ## Repeat the experiment
 
@@ -178,4 +178,4 @@ All 10,214 saved calculations passed. The largest force imbalance was below 7 ×
 
 [The checker](verify.py) checks the saved file's fingerprint, the load sequence, both transitions, the example rows and balance errors below 10⁻⁸ in the recorded units. A rerun also compares every column. Decisions and input values must match exactly. Small rounding differences in forces are allowed. On the original toolchain the full CSV has SHA-256 `1e64ffc91c4462c7087031fa996faf1a853ab7090881eba267d619bddf8def08`.
 
-[How to calibrate with real bricks](../README.md) · [Solver source and licence](../bricksim/README.md) · [Future MuJoCo connection checks](../mujoco.md)
+[How to calibrate with real bricks](../README.md) · [Solver source and licence](../bricksim/README.md) · [MuJoCo connection checks](../mujoco.md)

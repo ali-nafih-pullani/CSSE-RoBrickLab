@@ -9,4 +9,6 @@ except ModuleNotFoundError as exc:
         "Build the BrickSim solver from the repository root with ./lab solver", name=exc.name
     ) from exc
 
-__all__ = ["LoadResult", "OverhangSolver"]
+from .overhang import Overhang, Stability
+
+__all__ = ["LoadResult", "OverhangSolver", "Overhang", "Stability"]

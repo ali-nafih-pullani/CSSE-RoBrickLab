@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from .contacts import contacts, summary
-from .inspection import PRESETS, Layers, annotate, camera, marker, options, style_scene
+from .inspection import PRESETS, Layers, annotate, camera, marker, options, payload_marker, style_scene
 from .theme import BLACK, BORDER, BUTTON, MUTED, PANEL, WHITE, font
 
 LAYERS = (("P", "Points", "points"), ("F", "Forces", "forces"),
@@ -28,11 +28,15 @@ class Player:
         self.clock = replay.data.time
         self.selected = None
         self.picked = ""
+        self.mechanics = True
         self.view("Arm")
 
     def view(self, name):
         self.preset = name
         self.cam = camera(self.replay.data, name)
+        if name == "Side" and self.replay.result.stability:
+            # Look across the lever arm with room for both bricks.
+            self.cam.azimuth, self.cam.elevation, self.cam.distance = 100, -15, .068
         self.follow = name in ("Brick", "Side", "Top")
         self.picked = ""
 
@@ -72,7 +76,11 @@ class Player:
             self.zoom(1 if key == "+" else -1)
         elif key == "TAB" and r.data.ncon:
             self.paused = True
+            if r.stability:
+                self.mechanics = False
             self.selected = 0 if self.selected is None else (self.selected + 1) % r.data.ncon
+        elif key == "M" and r.stability:
+            self.mechanics = not self.mechanics
         elif key in ("1", "2", "3", "4", "5"):
             self.view(PRESETS[int(key) - 1])
         elif key in r.stages:
@@ -110,6 +118,8 @@ class Inspector:
         rect = mj.MjrRect(0, 0, w, h)
         if p.follow:
             p.cam.lookat[:] = d.body("piece").xpos
+            if p.preset == "Side" and r.result.stability:
+                p.cam.lookat[0] -= .012
         self.opt = options(p.layers)
         mj.mjv_updateScene(m, d, self.opt, None, p.cam, mj.mjtCatBit.mjCAT_ALL, self.scene)
         style_scene(self.scene, m, p.layers)
@@ -119,6 +129,8 @@ class Inspector:
         image = Image.fromarray(rgb[::-1]).resize((self.split, self.bottom - self.top))
         rows = contacts(m, d)
         self.hits = annotate(image, self.scene, rows, p.layers, p.selected)
+        if p.mechanics:
+            payload_marker(image, self.scene, d, r.stability)
         canvas = Image.new("RGB", (self.width, self.height), BLACK)
         canvas.paste(image, (0, self.top))
         self.draw = ImageDraw.Draw(canvas)
@@ -176,7 +188,60 @@ class Inspector:
         self.text(x, 21, "View layers", 18, bold=True)
         for i, (key, name, attr) in enumerate(LAYERS):
             self.button(x+159*(i%2), 54+39*(i//2), 152, f"{key}   {name}", key, getattr(p.layers, attr))
+        if r.stability:
+            self.button(x+159, 132, 152, "M   BrickSim", "M", p.mechanics)
         self.text(x, 175, "White buttons indicate active layers.", 13, MUTED)
+        if r.stability and p.mechanics:
+            self.mechanics_panel(x, r.stability)
+        else:
+            self.contact_panel(x, rows)
+
+        self.text(x, 596, "Assembly", 18, bold=True)
+        if m.nu == 8:
+            forces = d.actuator_force[6:8]
+            self.text(x, 630, "Jaw motors", 13, MUTED)
+            self.text(x+310, 630, f"L {forces[0]:+.3f}   R {forces[1]:+.3f} N", 13, WHITE, "rt")
+        else:
+            self.text(x, 630, "Pad weld", 13, MUTED)
+            self.text(x+310, 630, "ON" if d.eq_active[m.equality("grip").id] else "OFF", 13, WHITE, "rt")
+        snap = bool(d.eq_active[m.equality("snap").id])
+        self.text(x, 658, "Snap weld", 13, MUTED)
+        self.text(x+310, 658, "ON" if snap else "OFF", 13, WHITE, "rt", bold=snap)
+        if r.index == len(r.times) - 1:
+            self.text(x, 689, r.result.outcome.capitalize(), 16, bold=True)
+
+    def mechanics_panel(self, x, s):
+        self.text(x, 218, "Static prediction", 18, bold=True)
+        self.text(x+310, 222, "Load applied" if s.applied else "Prediction only", 13, MUTED, "rt")
+        color = {"stable": "#52e3b2", "overloaded": "#ff9476", "unknown": MUTED}[s.verdict]
+        self.text(x, 251, s.verdict.upper(), 16, color, bold=True)
+        self.text(x+310, 253, "2×4 pair  /  column 3", 13, WHITE, "rt")
+        self.text(x, 282, "2 engaged studs   /   6 clutch contacts", 14)
+        self.text(x, 315, "Extra mass", 14, MUTED)
+        self.text(x+310, 315, f"{s.mass_g:g} g at {s.arm_mm:g} mm", 14, WHITE, "rt")
+        self.text(x, 344, "Edge torque", 14, MUTED)
+        self.text(x+310, 344, f"{s.moment_nmm:.3f} N·mm", 14, WHITE, "rt")
+        result = s.solution
+        if result is None:
+            self.text(x, 399, "Solver unresolved", 16, bold=True)
+            self.text(x, 431, "No payload applied. Snap unchanged.", 14)
+            return
+        for offset, label, anchor in ((0, "AXIAL PULL", "lt"), (201, "STUD 1", "rt"), (310, "STUD 2", "rt")):
+            self.text(x+offset, 397, label, 11, MUTED, anchor, bold=True)
+        for i, (name, first, second) in enumerate(s.pulls):
+            y = 422 + 23*i
+            self.text(x, y, name, 13)
+            self.text(x+201, y, f"{first:.4f} N", 13, WHITE, "rt")
+            self.text(x+310, y, f"{second:.4f} N", 13, WHITE, "rt")
+        self.text(x, 500, "Peak utilization", 13, MUTED)
+        self.text(x+310, 500, f"{result.utilization:.3%}", 13, WHITE, "rt")
+        self.text(x, 524, "Relaxation", 13, MUTED)
+        self.text(x+310, 524, f"{result.relaxation:.8f}", 13, WHITE, "rt", bold=True)
+        self.text(x, 548, "Solver", 13, MUTED)
+        self.text(x+310, 548, "Converged and certified", 13, WHITE, "rt")
+
+    def contact_panel(self, x, rows):
+        p = self.player
         self.text(x, 219, "Contacts", 18, bold=True)
         self.text(x+310, 222, f"{len(rows)} points", 14, MUTED, "rt")
         self.text(x, 251, "SHAPES  /  FACE", 11, MUTED, bold=True)
@@ -202,19 +267,6 @@ class Inspector:
             self.text(x, 474, "Arrows show force on the second body.", 13, MUTED)
             self.text(x, 499, "Points remain visible through surfaces.", 13, MUTED)
         self.text(x, 549, p.picked or "Click a shape to identify its body.", 13, MUTED)
-        self.text(x, 596, "Assembly", 18, bold=True)
-        if m.nu == 8:
-            forces = d.actuator_force[6:8]
-            self.text(x, 630, "Jaw motors", 13, MUTED)
-            self.text(x+310, 630, f"L {forces[0]:+.3f}   R {forces[1]:+.3f} N", 13, WHITE, "rt")
-        else:
-            self.text(x, 630, "Pad weld", 13, MUTED)
-            self.text(x+310, 630, "ON" if d.eq_active[m.equality("grip").id] else "OFF", 13, WHITE, "rt")
-        snap = bool(d.eq_active[m.equality("snap").id])
-        self.text(x, 658, "Snap weld", 13, MUTED)
-        self.text(x+310, 658, "ON" if snap else "OFF", 13, WHITE, "rt", bold=snap)
-        if r.index == len(r.times) - 1:
-            self.text(x, 689, r.result.outcome.capitalize(), 16, bold=True)
 
     def scrub(self, x):
         a, _, b = self.bar
@@ -265,6 +317,8 @@ class Inspector:
             distances = {i: np.linalg.norm(point - (x,y)) for i, point in self.hits.items()}
             if min(distances.values()) <= 12:
                 p.selected = min(distances, key=distances.get)
+                if p.replay.stability:
+                    p.mechanics = False
                 return
         model, data = p.replay.model, p.replay.data
         h = self.bottom - self.top
