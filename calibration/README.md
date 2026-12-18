@@ -6,7 +6,7 @@ In our first experiment, we fix the lower 2×4 brick, slide the upper one three 
 
 **Calibration** means using real measurements to choose values for a model. Here we reuse values from published experiments. We ran the calculation again and checked the results. We have yet to measure the strength of our own bricks.
 
-[Repeat the experiment](overhang/README.md) · [See the 42 example rows](overhang/results/selected.csv) · [Compare today's MuJoCo steps with the proposed steps](mujoco.md)
+[Try a load in Python](overhang/README.md#try-a-load-in-python) · [See the 42 example rows](overhang/results/selected.csv) · [Compare today's MuJoCo steps with the proposed steps](mujoco.md)
 
 ## The idea in one minute
 

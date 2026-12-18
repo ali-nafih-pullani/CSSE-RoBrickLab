@@ -36,6 +36,8 @@ After the one-time `./lab setup`, run either column from the project root. The P
 | `./lab demo` | `.venv/bin/python -m csse_robricklab.demo` |
 | `./lab demo --tool jaws --viewer` | `.venv/bin/python -m csse_robricklab.demo --tool jaws --viewer` |
 | `./lab demo --gif outputs/suction.gif` | `.venv/bin/python -m csse_robricklab.demo --gif outputs/suction.gif` |
+| `./lab solver` | `.venv/bin/python calibration/overhang/run_python.py` |
+| `./lab solver --check` | `.venv/bin/python calibration/overhang/run_python.py --check` |
 | `./lab notebook 05` | `.venv/bin/python -m jupyterlab --no-browser notebooks/05_bridge.ipynb` |
 | `./lab test -q` | `.venv/bin/python -m pytest -q` |
 | `./lab python tests/run_notebook.py` | `.venv/bin/python tests/run_notebook.py` |
@@ -68,6 +70,7 @@ CSSE RoBrickLab/
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
 ├── calibration/              Standalone brick experiments and reference results
+├── native/bricksim/          Connects Python to the C++ solver
 ├── media/                    Images and recordings
 ├── visualization/            Interactive bridge replay and testing notes
 ├── scripts/                  Notebook cleanup for Git
@@ -125,7 +128,11 @@ Change one setting per run. Add `--viewer` to inspect the result.
 
 The model uses box contacts and visual studs. Welds simulate suction and attachment. The jaws grip by friction and require a support load of 0.20–0.70 N to attach. In the bridge, earlier placements stay fixed. These rules do not predict physical connection strength.
 
-The [calibration guide](calibration/README.md) shows how a separate BrickSim calculation estimates the load that two engaged studs can hold. [Repeat the 2×4 overhang experiment](calibration/overhang/README.md) or [compare the current and proposed MuJoCo steps](calibration/mujoco.md).
+### Check a brick load in Python
+
+Run `./lab solver` once to build BrickSim and check all 10,214 saved cases. Use `./lab solver --check` to repeat the checks. The solver runs separately from MuJoCo.
+
+[Try 80 g and 82 g](calibration/overhang/README.md#try-a-load-in-python) · [Calibration guide](calibration/README.md) · [Proposed MuJoCo steps](calibration/mujoco.md)
 
 ## Tests and recordings
 

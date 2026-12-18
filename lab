@@ -50,6 +50,7 @@ export PATH="$PWD/.venv/bin:$PATH"
 case "${1:-}" in
     bridge) shift; exec .venv/bin/python -m visualization.bridge "$@" ;;
     demo) shift; exec .venv/bin/csse-robricklab "$@" ;;
+    solver) shift; exec .venv/bin/python calibration/overhang/run_python.py "$@" ;;
     notebook)
         case "${2:-0}" in
             0|00) guide=00_fundamentals ;;
@@ -67,5 +68,5 @@ case "${1:-}" in
         exec .venv/bin/jupyter-lab --no-browser "notebooks/$guide.ipynb" ;;
     test) shift; exec .venv/bin/python -m pytest "$@" ;;
     python) shift; exec .venv/bin/python "$@" ;;
-    *) echo "Usage: ./lab {setup|bridge|demo|notebook|test|python}" >&2; exit 2 ;;
+    *) echo "Usage: ./lab {setup|bridge|demo|solver|notebook|test|python}" >&2; exit 2 ;;
 esac

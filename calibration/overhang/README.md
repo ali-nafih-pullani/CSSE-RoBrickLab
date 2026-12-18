@@ -20,25 +20,57 @@ Side view                                      Added mass
                            └──────── 20 mm ────────┘
 ```
 
+## Try a load in Python
+
+After [project setup](../../README.md#quick-start), run these commands from the repository root. The first builds the solver and checks the saved results. The second opens Python.
+
+```bash
+./lab solver
+./lab python
+```
+
+Paste this into Python or a project notebook.
+
+```python
+from csse_robricklab.mechanics import OverhangSolver
+
+solver = OverhangSolver()
+for grams in (80, 82):
+    result = solver.solve(mass_g=grams, arm_mm=20)
+    print(grams, "g", "holds" if result.stable else "overloaded")
+```
+
+```text
+80 g holds
+82 g overloaded
+```
+
+Reuse the same solver for more loads. Each call starts fresh. Try `solver.solve(82, arm_mm=10).stable`. Moving the weight closer makes the result `True`.
+
+- `mass_g` is the added mass in grams. `arm_mm` is the distance past the support edge in millimetres. It defaults to 20. Both must be finite and at least zero.
+- `OverhangSolver()` uses RoBrickLab. Use `OverhangSolver("BrickSim")` for the other brick dimensions. To test a different grip, change `friction=0.2` or `preload_n=3.5` when creating the solver. Both settings must be positive.
+- `result.axial_n` gives the six pulls in newtons. `result.utilization` tells how much grip the busiest point uses. `result.relaxation` tells how much extra grip the joint needs. See [the decision rule](#5-decide-whether-the-connection-holds).
+- Bad input raises `ValueError`. An unfinished calculation raises `RuntimeError`. Neither gives a hold or overload decision.
+
+This tests one fixed pair. It leaves the MuJoCo robot and its attachment rules unchanged.
+
 ## Repeat the experiment
 
-From the repository root, use Python 3.10 or later. To check the saved data offline, run
+| From the repository root | What happens |
+| --- | --- |
+| `./lab solver` | Build for the current Python version and check both profiles |
+| `./lab solver --check` | Repeat all 10,214 calculations without rebuilding |
+| `./lab test -q tests/test_solver.py` | Check the limits, input handling, grip settings and saved rows after the build |
+| `python3 calibration/overhang/run.py` | Build and run the original C++ test directly |
+| `python3 calibration/overhang/verify.py` | Check only the saved files offline |
 
-```bash
-python3 calibration/overhang/verify.py
-```
+Python writes to `outputs/python/` and the C++ test writes to `outputs/` in this folder. Both leave `results/` untouched. Each rerun checks every row against the original. Python also checks the contact positions and starting forces.
 
-To **compile and run the actual solver** and compare every row with the saved data, run
+**Build requirements.** Tested on Ubuntu 24.04 under WSL with Python 3.12 and GCC 13.3. Use Python 3.10–3.12, an x86-64-v3 capable CPU and `g++` 13 or later. On Ubuntu 24.04, `sudo apt install g++ curl patch tar python3-dev` supplies the tools. Set `CXX=g++-13` if needed.
 
-```bash
-python3 calibration/overhang/run.py
-```
+The first build needs internet access. It saves downloads in `calibration/.cache/`. If Python development files are missing on Ubuntu, the build tries to download a local copy. Rebuild after changing Python versions or C++ files. Restart any open notebook kernel after rebuilding.
 
-Tested on Ubuntu 24.04 under WSL with GCC 13.3. The build uses `g++` 13 or later, an x86-64-v3 capable CPU, `curl` and `patch`. On Ubuntu 24.04 the compiler and tools are available through `sudo apt install g++ curl patch`. To select a version explicitly, prefix the run command with `CXX=g++-13`.
-
-The first run downloads Eigen 5.0.0 and BrickSim's small compatibility patch. It checks both file hashes before use. Later runs reuse `calibration/.cache/`. The driver writes only to the cache and `overhang/outputs/`. It runs without a robot, MuJoCo, Isaac Sim or a Python package install.
-
-### Expected results
+## Expected results
 
 All masses below are **additional**. The first pair of numbers brackets the point where the contacts need extra grip. The next two columns apply BrickSim's small numerical allowance.
 
@@ -104,7 +136,7 @@ Added mass at the grip limit ≈ (16.068 − 0.184) / (9.81 × 20)
                              ≈ 0.081 kg ≈ 81 g
 ```
 
-This short calculation works for the centred, fixed pair. The [C++ driver](sweep.cpp) supplies the loads to BrickSim. The solver finds the individual forces at every load without using 81 g as an input threshold.
+This short calculation works for the centred, fixed pair. [Both Python and C++](load.hpp) supply the same loads to BrickSim. The solver finds the individual forces at every load without using 81 g as an input threshold.
 
 ### 4. Follow the load from one contact to the next
 

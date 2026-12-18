@@ -2,7 +2,7 @@
 
 **Today** the robot checks whether it placed the brick well enough to snap. **The proposed next step** asks whether the stud connections can still hold after each change in load.
 
-For example, the same placement can pass with 80 g or 82 g added later. With a fixed base and the weight 20 mm past the edge, the [standalone calculation](overhang/README.md) predicts a hold at 80 g and an overload at 82 g. The current MuJoCo simulation has no rule that releases the brick at either load.
+The [Python solver](overhang/README.md#try-a-load-in-python) now checks the fixed pair independently. At 20 mm past the edge it predicts a hold at 80 g and an overload at 82 g. MuJoCo still keeps the weld active at both loads.
 
 ## Compare the two paths
 
@@ -91,7 +91,7 @@ A beam can send load through either pier. If the left joint breaks, the right jo
 
 - At rest, include each brick's weight and any external pushes. Record where each force acts. A 1 N push 20 mm from the edge adds 20 N·mm of turning effect.
 - During motion, include changes in linear and angular momentum. Use forces and moments in the same coordinate system and time interval. Count each load once. The artificial forces that keep an internal weld closed are already being solved for.
-- For a fixed base, include the opposing force and turning effect from its fixture. For a loose base, allow the whole assembly to tip. The [test driver](overhang/sweep.cpp) assumes a clamp.
+- For a fixed base, include the opposing force and turning effect from its fixture. For a loose base, allow the whole assembly to tip. The [load calculation](overhang/load.hpp) assumes a clamp.
 - Keep the original load calculation available for comparison with [BrickSim's moving-body calculation](https://github.com/intelligent-control-lab/BrickSim/blob/f8521493083f5d17942f0acff7d33564ded8b846/native/modules/bricksim/physx/breakage.cppm#L932-L1004).
 
 ### 4. Let the physics engine handle the fall
