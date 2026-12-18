@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export UV_CACHE_DIR="$PWD/.cache/uv" UV_PYTHON_DOWNLOADS=never UV_NO_CONFIG=1
+export XDG_CACHE_HOME="$PWD/.cache" IPYTHONDIR="$PWD/.cache/ipython"
+export JUPYTER_CONFIG_DIR="$PWD/.cache/jupyter/config" JUPYTER_DATA_DIR="$PWD/.cache/jupyter/data"
+export JUPYTER_RUNTIME_DIR="$PWD/.cache/jupyter/runtime" JUPYTERLAB_SETTINGS_DIR="$PWD/.cache/jupyter/settings"
+export JUPYTERLAB_WORKSPACES_DIR="$PWD/.cache/jupyter/workspaces" JUPYTER_PREFER_ENV_PATH=1
+export PYTHONNOUSERSITE=1
+unset PYTHONPATH PYTHONHOME VIRTUAL_ENV UV_PROJECT_ENVIRONMENT UV_PYTHON UV_SYSTEM_PYTHON
+export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+export JUPYTER_NO_CONFIG=1
+
+register_kernel() {
+    .venv/bin/python -m ipykernel install --prefix "$PWD/.venv" \
+        --name csse-robricklab --display-name "CSSE RoBrickLab (.venv)"
+}
+
+select_system_python() {
+    # Prefer Ubuntu's default even when another virtual environment is active.
+    local candidate
+    for candidate in /usr/bin/python3 /usr/bin/python3.{12,11,10}; do
+        [[ -x $candidate ]] || continue
+        if "$candidate" -I -c 'import sys, venv, ensurepip; sys.exit(not (3, 10) <= sys.version_info[:2] < (3, 13))' 2>/dev/null; then
+            readlink -f "$candidate"
+            return
+        fi
+    done
+    echo "Setup needs Python 3.10–3.12 with venv. Run sudo apt install python3 python3-venv" >&2
+    return 1
+}
+
+if [[ ${1:-} == setup ]]; then
+    python_bin=$(select_system_python)
+    echo "Using $("$python_bin" --version) ($python_bin)"
+    # Keep bootstrap interpreters separate across Ubuntu upgrades.
+    bootstrap=".bootstrap/${python_bin##*/}"
+    "$python_bin" -m venv "$bootstrap"
+    "$bootstrap/bin/python" -m pip --isolated install --disable-pip-version-check --no-cache-dir uv==0.9.26
+    "$bootstrap/bin/uv" sync --locked --python "$python_bin"
+    register_kernel
+    if [[ -e .git ]]; then
+        git config --local filter.robricklab.clean 'python3 scripts/clean_notebook.py'
+        git config --local filter.robricklab.smudge cat
+        git config --local filter.robricklab.required true
+    fi
+    exit 0
+fi
+export PATH="$PWD/.venv/bin:$PATH"
+case "${1:-}" in
+    bridge) shift; exec .venv/bin/python -m visualization.bridge "$@" ;;
+    demo) shift; exec .venv/bin/csse-robricklab "$@" ;;
+    notebook)
+        case "${2:-0}" in
+            0|00) guide=00_fundamentals ;;
+            1|01) guide=01_assembly ;;
+            2|02) guide=02_gripper_control ;;
+            3|03) guide=03_jaw_assembly ;;
+            4|04) guide=04_visualization ;;
+            5|05) guide=05_bridge ;;
+            *) echo "Usage: ./lab notebook [0|1|2|3|4|5]" >&2; exit 2 ;;
+        esac
+        # Existing environments may predate the named kernel.
+        if [[ ! -f .venv/share/jupyter/kernels/csse-robricklab/kernel.json ]]; then
+            register_kernel
+        fi
+        exec .venv/bin/jupyter-lab --no-browser "notebooks/$guide.ipynb" ;;
+    test) shift; exec .venv/bin/python -m pytest "$@" ;;
+    python) shift; exec .venv/bin/python "$@" ;;
+    *) echo "Usage: ./lab {setup|bridge|demo|notebook|test|python}" >&2; exit 2 ;;
+esac

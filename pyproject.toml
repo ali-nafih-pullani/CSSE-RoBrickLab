@@ -1,0 +1,23 @@
+[project]
+name = "csse-robricklab"
+version = "0.1.0"
+authors = [{ email = "ali.pullani@ovgu.de" }]
+description = "UR5e brick assembly simulation in MuJoCo"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "mujoco==3.4.0",
+  "numpy==2.2.6",
+  "pillow==11.3.0",
+  "glfw==2.11.1",
+  "pyopengl==4.0.0",
+]
+
+[project.scripts]
+csse-robricklab = "csse_robricklab.demo:main"
+
+[dependency-groups]
+dev = ["pytest>=8.4,<9", "jupyterlab>=4.4,<5", "ipykernel>=6.30,<7", "nbclient>=0.10,<0.11", "ipywidgets>=8.1,<9"]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"

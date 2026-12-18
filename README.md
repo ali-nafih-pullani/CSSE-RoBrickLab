@@ -1,0 +1,138 @@
+# CSSE RoBrickLab
+
+CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Six notebooks cover motion, gripping, contact forces and a ten-brick bridge.
+
+<p align="center">
+  <a href="visualization/README.md">
+    <img src="media/bridge_assembly.gif" alt="A UR5e lifts nine bricks from the right side of the bench and builds red piers, yellow beams and green crosspieces on a blue base." width="600">
+  </a>
+</p>
+
+**[Run the interactive bridge demo](visualization/README.md)** with `./lab bridge` after setup. Press **Space** to play.
+
+[Installation from scratch](README_INSTALL.md) · [Notebooks](#notebooks) · [Repository layout](#repository-layout) · [Viewer](#viewer)
+
+## Quick start
+
+On Ubuntu 22.04 or 24.04 LTS, install `python3`, `python3-venv` and the [desktop dependencies](README_INSTALL.md#1-install-system-packages). Run these commands from the repository root with internet access. Setup selects the system Python automatically, normally 3.10 on Ubuntu 22.04 and 3.12 on Ubuntu 24.04.
+
+```bash
+./lab setup
+./lab demo
+./lab notebook 00
+```
+
+The demo should print `assembled (8 planned stud pairs)`. Open the local JupyterLab link printed in the terminal. Stop the server with **Ctrl+C**.
+
+## Run directly with Python
+
+After the one-time `./lab setup`, run either column from the project root. The Python commands use the same environment and accept the same demo and bridge flags. The launcher also redirects caches and Jupyter settings to the project folder. Direct Python commands use your normal settings.
+
+| Launcher | Python equivalent |
+| --- | --- |
+| `./lab bridge` | `.venv/bin/python visualization/bridge.py` |
+| `./lab bridge --check` | `.venv/bin/python visualization/bridge.py --check` |
+| `./lab bridge --ties 1 4 7 9` | `.venv/bin/python visualization/bridge.py --ties 1 4 7 9` |
+| `./lab demo` | `.venv/bin/python -m csse_robricklab.demo` |
+| `./lab demo --tool jaws --viewer` | `.venv/bin/python -m csse_robricklab.demo --tool jaws --viewer` |
+| `./lab demo --gif outputs/suction.gif` | `.venv/bin/python -m csse_robricklab.demo --gif outputs/suction.gif` |
+| `./lab notebook 05` | `.venv/bin/python -m jupyterlab --no-browser notebooks/05_bridge.ipynb` |
+| `./lab test -q` | `.venv/bin/python -m pytest -q` |
+| `./lab python tests/run_notebook.py` | `.venv/bin/python tests/run_notebook.py` |
+
+For another lesson, replace `notebooks/05_bridge.ipynb` with its path from the table below. If you activate the environment with `source .venv/bin/activate`, you can shorten `.venv/bin/python` to `python`.
+
+## Notebooks
+
+Start with 00. Select **CSSE RoBrickLab (.venv)** and run cells in order with **Shift + Enter**. Each notebook works independently. After changing an earlier step, restart the kernel and run all cells.
+
+| Command | Notebook | Exercise |
+| --- | --- | --- |
+| `./lab notebook 00` | [00 · Motion in MuJoCo](notebooks/00_fundamentals.ipynb) | Drop a block and turn a robot joint |
+| `./lab notebook 01` | [01 · Suction assembly](notebooks/01_assembly.ipynb) | Lift a brick and correct a placement error |
+| `./lab notebook 02` | [02 · Parallel-jaw control](notebooks/02_gripper_control.ipynb) | Set the finger gap and verify a grasp |
+| `./lab notebook 03` | [03 · Placement with jaws](notebooks/03_jaw_assembly.ipynb) | Compare overlap, alignment and pressing force |
+| `./lab notebook 04` | [04 · Contact forces](notebooks/04_visualization.ipynb) | Replay a placement and measure contact loads |
+| `./lab notebook 05` | [05 · Multi-brick bridge](notebooks/05_bridge.ipynb) | Build two piers, span the gap and join the beams |
+
+![Bridge with a blue base, red piers, yellow beams and green crosspieces](media/bridge.png)
+
+In VS Code, open the repository folder. Choose **Select Kernel → Python Environments** and select `.venv/bin/python`. The first cell should print `CSSE RoBrickLab environment ready.`
+
+## Repository layout
+
+```text
+CSSE RoBrickLab/
+├── lab                       Setup and launch commands
+├── notebooks/                Lessons 00–05
+├── src/csse_robricklab/      Simulation, assembly and viewer
+│   └── assets/ur5e/          Robot model and meshes
+├── media/                    Images and recordings
+├── visualization/            Interactive bridge replay and testing notes
+├── scripts/                  Notebook cleanup for Git
+├── tests/                    Tests and notebook runner
+├── pyproject.toml            Package and dependencies
+├── uv.lock                   Pinned versions
+└── README_INSTALL.md         Installation and first run
+```
+
+## Viewer
+
+Run `./lab bridge` to watch all nine placements from notebook 05 in one desktop window. The window opens on the bench with all nine loose bricks laid out on the right and the blue base on the left. Press **Space** to play. Select **1** for the arm, **2** for the bench or **3** for the bridge. Press **End** to inspect the finished structure.
+
+See the [bridge visualization and testing notes](visualization/README.md) for timeline controls, custom crosspieces and headless checks.
+
+### Single placements
+
+```bash
+./lab demo --viewer
+./lab demo --tool jaws --viewer
+```
+
+**Grip** connects the suction pad to the piece. **Pad contact** indicates that both jaw pads touch the piece. **Snap** connects the piece to the support. A loose brick can rest on the support.
+
+[Suction recording](media/assembly.gif) · [Jaw recording](media/parallel_jaws.gif)
+
+For contact forces, open the jaw viewer. Select **Press** and **3 Brick**. Enable **Forces**, **X-ray** and **Point IDs**.
+
+![Jaw contacts and support load during pressing](media/contact_inspector.png)
+
+Arrows show force direction. Colour indicates magnitude from blue at 0 N to red at 0.30 N or above. Circles and squares mark opposite sides. Diamonds mark the bottom. The support load sums the perpendicular forces at the bottom contacts.
+
+| Action | Control |
+| --- | --- |
+| Play or pause / restart | Space / Home |
+| Select a stage | Click a stage or drag the timeline |
+| Step / change speed | Left or right arrow / S |
+| Orbit / pan / zoom | Left-drag / right-drag / scroll |
+| Select a camera | 1–5 |
+| Inspect / cycle contacts | Click a marker / Tab |
+| Points / forces / IDs | P / F / N |
+| Transparency / collision shapes | T / C |
+| Close | Esc |
+
+## Experiments
+
+Change one setting per run. Add `--viewer` to inspect the result.
+
+```bash
+./lab demo --place-mm 1              # Miss the target by 1 mm
+./lab demo --column 3                # Plan a three-column overhang
+./lab demo --tool jaws --grip-n .004 # Reduce grip force
+./lab demo --tool jaws --press-mm 0  # Remove extra pressing travel
+```
+
+The model uses box contacts and visual studs. Welds simulate suction and attachment. The jaws grip by friction and require a support load of 0.20–0.70 N to attach. In the bridge, earlier placements stay fixed. These rules do not predict physical connection strength.
+
+## Tests and recordings
+
+```bash
+./lab test -q
+./lab python tests/run_notebook.py
+./lab demo --gif outputs/suction.gif
+./lab demo --tool jaws --gif outputs/parallel_jaws.gif
+```
+
+The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged.
+
+The [MuJoCo Menagerie UR5e](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/universal_robots_ur5e) model and meshes retain their [original licence](src/csse_robricklab/assets/ur5e/LICENSE).
