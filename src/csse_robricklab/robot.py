@@ -38,27 +38,40 @@ def motion_steps(model, seconds):
     return round(steps)
 
 
-def hold(model, data, steps, observe=None, *, stride=20):
+def hold(model, data, steps, observe=None, *, stride=20, weld=None):
     """Keep actuator commands fixed and optionally sample the motion."""
     if not observe:
-        mj.mj_step(model, data, nstep=steps)
-    else:
-        for start in range(0, steps, stride):
-            mj.mj_step(model, data, nstep=min(stride, steps - start))
+        stride = steps
+    for start in range(0, steps, stride):
+        count = min(stride, steps - start)
+        if weld is None:
+            mj.mj_step(model, data, nstep=count)
+        else:
+            weld.step(data, count)
+        if observe:
             observe(model, data)
     mj.mj_forward(model, data)
 
 
-def move(model, data, xyz, duration, yaw=0.0, observe=None):
-    """Smooth joint targets, then hold still while the position servos settle."""
+def targets(model, data, xyz, duration, yaw=0.0, *, settle=.55):
+    """Yield the joint targets for a smooth move and a settling interval."""
     steps = motion_steps(model, duration)
     start = data.ctrl[:6].copy()
     goal = solve_ik(model, start, xyz, yaw)
     dt = model.opt.timestep
-    for i in range(1, steps + round(.55 / dt) + 1):
+    for i in range(1, steps + round(settle / dt) + 1):
         t = min(i / steps, 1.)
-        data.ctrl[:6] = start + (goal - start) * (t * t * (3 - 2 * t))
-        mj.mj_step(model, data)
+        yield start + (goal - start) * (t * t * (3 - 2 * t))
+
+
+def move(model, data, xyz, duration, yaw=0.0, observe=None, *, weld=None):
+    """Smooth joint targets, then hold still while the position servos settle."""
+    for i, target in enumerate(targets(model, data, xyz, duration, yaw), 1):
+        data.ctrl[:6] = target
+        if weld is None:
+            mj.mj_step(model, data)
+        else:
+            weld.step(data)
         if observe and i % 20 == 0:
             observe(model, data)
     mj.mj_forward(model, data)

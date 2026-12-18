@@ -1,8 +1,3 @@
 *.obj binary
 *.gif binary
-notebooks/00_fundamentals.ipynb filter=robricklab
-notebooks/01_assembly.ipynb filter=robricklab
-notebooks/02_gripper_control.ipynb filter=robricklab
-notebooks/03_jaw_assembly.ipynb filter=robricklab
-notebooks/04_visualization.ipynb filter=robricklab
-notebooks/05_bridge.ipynb filter=robricklab
+notebooks/**/*.ipynb filter=robricklab

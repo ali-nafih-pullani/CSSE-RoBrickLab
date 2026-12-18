@@ -43,6 +43,9 @@ PYBIND11_MODULE(_bricksim, module) {
 	         py::arg("friction") = defaults.FrictionCoefficient,
 	         py::arg("preload_n") = defaults.PreloadForce)
 	    .def("describe", &OverhangSolver::describe, "Contact positions and initial forces.")
+	    .def("solve_wrench", &OverhangSolver::solve_wrench, py::arg("force_n"), py::arg("torque_nm"),
+	         "Effective force and torque about the upper centre in fixture axes, including gravity.",
+	         py::call_guard<py::gil_scoped_release>())
 	    .def("solve", &OverhangSolver::solve, py::arg("mass_g"), py::arg("arm_mm") = 20.,
 	         "Test a centred load in grams at a distance in mm beyond the support edge.",
 	         py::call_guard<py::gil_scoped_release>());

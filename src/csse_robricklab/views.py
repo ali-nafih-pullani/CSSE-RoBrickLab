@@ -1,5 +1,6 @@
 """Optional rendering. Headless measurements need no OpenGL context."""
 
+from io import BytesIO
 from pathlib import Path
 
 import mujoco as mj
@@ -19,6 +20,49 @@ def frame(renderer, data, camera):
 def snapshot(experiment, camera="bench"):
     with mj.Renderer(experiment.model, height=315, width=560) as renderer:
         return frame(renderer, experiment.data, camera)
+
+
+def weld_comparison(left, right):
+    """Return a slow-motion GIF of two overhangs, aligned at load application."""
+    width, height, header = 400, 238, 42
+    # Pause before loading, slow down the first 80 ms, then show the settled pose.
+    offsets_ms = range(0, 81, 4)
+    durations = [1000, 400] + [70] * (len(offsets_ms) - 1) + [2200]
+    frames = [Image.new("RGB", (2 * width + 2, header + height), BLACK) for _ in durations]
+    for x, replay in ((0, left), (width + 2, right)):
+        if "load" not in replay.stages:
+            raise ValueError(f"Expected an applied load. Trial ended with {replay.result.outcome}.")
+        model, data = replay.model, replay.data
+        load = replay.stages["load"]
+        times = [replay.times[load - 1]]
+        times.extend(replay.times[load] + ms / 1000 for ms in offsets_ms)
+        times.append(replay.times[replay.stages["finish"]])
+        snap = model.equality("snap").id
+        s = replay.result.stability
+        camera = mj.MjvCamera()
+        camera.lookat[:] = data.body("support").xpos + [.012, 0, .009]
+        camera.azimuth, camera.elevation, camera.distance = 90, -16, .059
+        index = replay.index
+        try:
+            with mj.Renderer(model, height=height, width=width) as renderer:
+                for panel, time in zip(frames, times, strict=True):
+                    replay.at_time(time + 1e-9)  # Include samples rounded just past the target.
+                    picture = frame(renderer, data, camera)
+                    payload_marker(picture, renderer.scene, data, replay.stability)
+                    panel.paste(picture, (x, header))
+                    draw = ImageDraw.Draw(panel)
+                    draw.text((x+14, header/2), f"{s.mass_g:g} g at {s.arm_mm:g} mm",
+                              font=font(16, bold=True), fill=WHITE, anchor="lm")
+                    held = data.eq_active[snap]
+                    draw.text((x+width-14, header/2), "Weld on" if held else "Weld off",
+                              font=font(14, bold=True), fill="#52e3b2" if held else "#ff9476", anchor="rm")
+        finally:
+            replay.seek(index)
+
+    buffer = BytesIO()
+    frames[0].save(buffer, format="GIF", save_all=True, append_images=frames[1:], loop=0,
+                   duration=durations)
+    return buffer.getvalue()
 
 
 def record(experiment, strategy, path):

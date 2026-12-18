@@ -16,6 +16,12 @@ register_kernel() {
         --name csse-robricklab --display-name "CSSE RoBrickLab (.venv)"
 }
 
+configure_notebook_filter() {
+    git config --local filter.robricklab.clean 'python3 scripts/clean_notebook.py'
+    git config --local filter.robricklab.smudge cat
+    git config --local filter.robricklab.required true
+}
+
 select_system_python() {
     # Prefer Ubuntu's default even when another virtual environment is active.
     local candidate
@@ -40,9 +46,7 @@ if [[ ${1:-} == setup ]]; then
     "$bootstrap/bin/uv" sync --locked --python "$python_bin"
     register_kernel
     if [[ -e .git ]]; then
-        git config --local filter.robricklab.clean 'python3 scripts/clean_notebook.py'
-        git config --local filter.robricklab.smudge cat
-        git config --local filter.robricklab.required true
+        configure_notebook_filter
     fi
     exit 0
 fi
@@ -50,7 +54,19 @@ export PATH="$PWD/.venv/bin:$PATH"
 case "${1:-}" in
     bridge) shift; exec .venv/bin/python -m visualization.bridge "$@" ;;
     demo) shift; exec .venv/bin/csse-robricklab "$@" ;;
+    dynamic) shift; exec .venv/bin/python -m csse_robricklab.load_demo "$@" ;;
     solver) shift; exec .venv/bin/python calibration/overhang/run_python.py "$@" ;;
+    refresh-notebooks)
+        configure_notebook_filter
+        # A change in file size can leave a notebook marked modified even
+        # when its filtered contents already match the index.
+        git ls-files --modified -z -- 'notebooks/*.ipynb' |
+            while IFS= read -r -d '' path; do
+                if git diff --quiet -- "$path"; then
+                    git add --renormalize -- "$path"
+                fi
+            done
+        git status --short -- notebooks ;;
     notebook)
         case "${2:-0}" in
             0|00) guide=00_fundamentals ;;
@@ -59,7 +75,9 @@ case "${1:-}" in
             3|03) guide=03_jaw_assembly ;;
             4|04) guide=04_visualization ;;
             5|05) guide=05_bridge ;;
-            *) echo "Usage: ./lab notebook [0|1|2|3|4|5]" >&2; exit 2 ;;
+            6|06) guide=06_breakable_weld ;;
+            7|07) guide=07_dynamic_weld ;;
+            *) echo "Usage: ./lab notebook [0|1|2|3|4|5|6|7]" >&2; exit 2 ;;
         esac
         # Existing environments may predate the named kernel.
         if [[ ! -f .venv/share/jupyter/kernels/csse-robricklab/kernel.json ]]; then
@@ -68,5 +86,5 @@ case "${1:-}" in
         exec .venv/bin/jupyter-lab --no-browser "notebooks/$guide.ipynb" ;;
     test) shift; exec .venv/bin/python -m pytest "$@" ;;
     python) shift; exec .venv/bin/python "$@" ;;
-    *) echo "Usage: ./lab {setup|bridge|demo|solver|notebook|test|python}" >&2; exit 2 ;;
+    *) echo "Usage: ./lab {setup|bridge|demo|dynamic|solver|notebook|refresh-notebooks|test|python}" >&2; exit 2 ;;
 esac

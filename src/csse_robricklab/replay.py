@@ -46,7 +46,7 @@ class Replay:
             from .robot import move
             # Connect successive placements without teleporting the arm.
             self.stages["return"] = self.stages.pop("finish")
-            move(trial.model, trial.data, home, 1.2, observe=sample)
+            move(trial.model, trial.data, home, 1.2, observe=sample, weld=trial.weld)
         mark("finish", trial.model, trial.data)
         self.seek(0)
 

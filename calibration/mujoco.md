@@ -65,9 +65,56 @@ Run `./lab test -q tests/test_solver.py tests/test_overhang.py` after building. 
 
 The two uses of **0.70 N** have different meanings. The jaw check measures the total downward press at placement. BrickSim uses about 0.70 N as a starting estimate of grip at **one** internal contact. Copying that number into a MuJoCo friction setting would also mix a force in newtons with a unitless coefficient.
 
-## Further work for moving loads and larger structures
+## Dynamic loads
 
-The current calculation covers one prescribed load on a fixed pair. Robot impacts, loose supports, multiple load paths and progressive failure need further work.
+Phase 5 keeps the same clamped pair and reads the load at every attached step. Rebuild the extension with `./lab solver` and restart the kernel. [Notebook 07](../notebooks/07_dynamic_weld.ipynb) contains the [recording](../media/dynamic_weld.gif) and live controls. Recreate it with `./lab dynamic --gif outputs/dynamic_weld.gif`.
+
+The comparison copies the seated state and applies the same UR5e joint commands in both simulations. Both use the stiffer snap and the same contact probe. The left side keeps the original permanent attachment rule. Only the right side can release. After release the forces can differ because the robot is pushing on a moving brick.
+
+| Experiment | What to look for |
+| --- | --- |
+| `./lab dynamic --depth-mm .05` | A gentle press leaves both welds on |
+| `./lab dynamic --depth-mm .20` | At 20 mm past the edge, only the Phase 5 brick tips |
+| `./lab dynamic --depth-mm .20 --arm-mm 10` | Bringing the probe closer leaves both welds on |
+| `./lab dynamic --action tap` | A brief impact can release the snap between display frames |
+| `./lab dynamic --action pull` | The suction grip remains attached as the snap releases |
+
+### Transfer forces to BrickSim
+
+The [step monitor](../src/csse_robricklab/mechanics/dynamics.py) reads MuJoCo's dynamics from the same physics step. The effective load on the free joint is
+
+```text
+qfrc_smooth + Jᵀ × external constraint forces − M × qacc
+```
+
+The smooth force includes applied loads and subtracts bias, which accounts for gravity and velocity-dependent effects. The monitor projects the remaining constraint forces through the Jacobian. These include jaw, probe, suction and collision reactions. It excludes the snap and the supporting face between the two connected bricks because BrickSim solves those internally. Subtracting the inertial term removes the load spent accelerating the piece. See [MuJoCo's equations of motion](https://mujoco.readthedocs.io/en/3.4.0/computation/index.html) and [mass matrix multiplication](https://mujoco.readthedocs.io/en/3.4.0/APIreference/APIfunctions.html#mj-mulm).
+
+The free joint sits at the upper brick's centre. Its rotational components are transformed to the world axes aligned with the fixture. The [native solver](overhang/load.hpp) receives total force in N and torque in N·m via `solve_wrench`. It balances the fixed base without adding gravity again. A certified overload disables the snap for the next step. An unresolved step is recorded and leaves the snap on. A release sample remains available as `trial.weld.failure`.
+
+```python
+from csse_robricklab.assembly import Experiment
+from csse_robricklab.bricks import Stack
+
+trial = Experiment(Stack(column=3), dynamic=True)
+result = trial.run()
+if result.outcome == "assembled":
+    trial.weld.step(trial.data, nstep=50)
+    print(trial.weld.last.wrench, trial.weld.unresolved)
+```
+
+The same option works with `JawExperiment`. To keep checking after placement, use `trial.weld.step` or pass `weld=trial.weld` to `robot.move` or `robot.hold`. Direct calls to `mj_step` bypass the monitor.
+
+### Validate the load
+
+Run `./lab test -q tests/test_dynamic_weld.py`. A slowly ramped vertical force at 20 mm reproduces the 81.043 g hold and 81.044 g release. An off-centre sideways push checks all three torque components against the cross product of position and force. In free fall, the measured load on the connection drops to zero.
+
+A sudden step can excite the compliant weld and change the peak. The displayed press force is the measured contact normal. The full solver input also includes shear, moments and inertia, so the robot's release force can differ from a static hanging weight.
+
+The probe contacts the brick's collision box. Studs remain visual in MuJoCo. BrickSim evaluates a fully seated connection at each instant. The impact and pull examples are simulations awaiting physical validation.
+
+## Further work for larger structures
+
+Loose supports, multiple load paths and progressive failure need further work.
 
 ### Keep track of all the supports
 

@@ -5,6 +5,14 @@ import nbformat
 from nbclient import NotebookClient
 
 for path in sorted(Path("notebooks").glob("*.ipynb")):
+    if path.stem in ("06_breakable_weld", "07_dynamic_weld"):
+        try:
+            import csse_robricklab.mechanics
+        except ModuleNotFoundError as exc:
+            if exc.name != "csse_robricklab.mechanics._bricksim":
+                raise
+            print(f"Skipping {path}. Run ./lab solver to enable it.", flush=True)
+            continue
     print(path, flush=True)
     guide = nbformat.read(path, as_version=4)
     nbformat.validate(guide)

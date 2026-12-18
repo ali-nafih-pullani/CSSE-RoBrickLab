@@ -1,4 +1,4 @@
-"""Static brick tests. Build the optional solver with ./lab solver."""
+"""BrickSim mechanics for a seated pair. Build the optional solver with ./lab solver."""
 
 try:
     from ._bricksim import LoadResult, OverhangSolver

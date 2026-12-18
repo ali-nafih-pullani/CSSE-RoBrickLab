@@ -47,8 +47,6 @@ class OverhangSolver {
 		const auto &p = profile_;
 		constexpr double mm_to_m = 0.001;
 		constexpr double g_to_kg = 0.001;
-		const auto &geometry = solver_.geometry();
-		const double scale = geometry.rotation_scale;
 		const double weight = p.mass * p.gravity;
 		const double payload = mass_g * g_to_kg * p.gravity;
 		const double load_x = p.half_length + arm_mm * mm_to_m;
@@ -58,26 +56,45 @@ class OverhangSolver {
 		const Vector3d top(dx, 0, height), hanger(load_x, 0, height);
 		const Vector3d top_force = gravity + load;
 		const Vector3d top_torque = (hanger - top).cross(load);
-		const Vector3d base_force = -top_force;
 		const Vector3d base_torque = -(top.cross(gravity) + hanger.cross(load));
+		const double moment = weight * (dx - p.half_length) + payload * (load_x - p.half_length);
+		return evaluate(top_force, top_torque, base_torque, moment);
+	}
 
+	// Total effective load on the upper brick, about its centre, in fixture axes.
+	// Gravity and inertial corrections are already included by the caller.
+	LoadResult solve_wrench(const std::array<double, 3> &force_n,
+	                        const std::array<double, 3> &torque_nm) const {
+		const Vector3d force(force_n.data()), torque(torque_nm.data());
+		const Vector3d top(dx, 0, height);
+		const Vector3d base_torque = -(top.cross(force) + torque);
+		const Vector3d arm(dx - profile_.half_length, 0, height / 2);
+		return evaluate(force, torque, base_torque, (torque + arm.cross(force)).y());
+	}
+
+  private:
+	LoadResult evaluate(const Vector3d &top_force, const Vector3d &top_torque,
+	                    const Vector3d &base_torque, double moment) const {
+		const auto &p = profile_;
+		const auto &geometry = solver_.geometry();
+		const double scale = geometry.rotation_scale;
+		const Vector3d base_force = -top_force;
 		// BrickSim uses minus the external force and minus the scaled torque at rest.
 		VectorXd b(12);
 		b << -base_force, -base_torque / scale, -top_force, -top_torque / scale;
-		if (!b.allFinite()) throw std::invalid_argument("Load is too large");
+		if (!b.allFinite()) throw std::invalid_argument("Load exceeds finite range");
 		BreakageSolverState state{};
 		const auto result = solver_.solve(b, state);
 		const auto &info = result.info;
 		if (!info.converged || !info.normal_force_converged || !info.relaxation_certified ||
 		    !result.relaxation.allFinite() || !result.utilization.allFinite() ||
 		    !result.point_forces.allFinite() || !result.face_forces.allFinite()) {
-			throw std::runtime_error(std::format("Unresolved {} load of {} g", p.name, mass_g));
+			throw std::runtime_error(std::format("Unresolved {} load", p.name));
 		}
 		const bool stable = (result.relaxation.array() <= OverloadTolerance).all();
 
 		// Independently sum vertical forces and turning effects about the support edge.
-		double force = -weight - payload;
-		double moment = weight * (dx - p.half_length) + payload * (load_x - p.half_length);
+		double force = top_force.z();
 		double peak_axial = 0, peak_lateral = 0;
 		std::array<double, 6> pulls{};
 		for (int k = 0; k < geometry.num_clutch_points(); ++k) {

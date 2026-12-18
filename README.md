@@ -1,6 +1,6 @@
 # CSSE RoBrickLab
 
-CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Six notebooks cover motion, gripping, contact forces and a ten-brick bridge.
+CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Eight notebooks cover motion, gripping, contact forces, a ten-brick bridge and breakable welds.
 
 <p align="center">
   <a href="visualization/README.md">
@@ -38,6 +38,7 @@ After the one-time `./lab setup`, run either column from the project root. The P
 | `./lab demo --gif outputs/suction.gif` | `.venv/bin/python -m csse_robricklab.demo --gif outputs/suction.gif` |
 | `./lab solver` | `.venv/bin/python calibration/overhang/run_python.py` |
 | `./lab solver --check` | `.venv/bin/python calibration/overhang/run_python.py --check` |
+| `./lab dynamic` | `.venv/bin/python -m csse_robricklab.load_demo` |
 | `./lab notebook 05` | `.venv/bin/python -m jupyterlab --no-browser notebooks/05_bridge.ipynb` |
 | `./lab test -q` | `.venv/bin/python -m pytest -q` |
 | `./lab python tests/run_notebook.py` | `.venv/bin/python tests/run_notebook.py` |
@@ -56,6 +57,16 @@ Start with 00. Select **CSSE RoBrickLab (.venv)** and run cells in order with **
 | `./lab notebook 03` | [03 · Placement with jaws](notebooks/03_jaw_assembly.ipynb) | Compare overlap, alignment and pressing force |
 | `./lab notebook 04` | [04 · Contact forces](notebooks/04_visualization.ipynb) | Replay a placement and measure contact loads |
 | `./lab notebook 05` | [05 · Multi-brick bridge](notebooks/05_bridge.ipynb) | Build two piers, span the gap and join the beams |
+| `./lab notebook 06` | [06 · Breakable welds](notebooks/06_breakable_weld.ipynb) | Compare 80 g and 82 g, then move the load closer to the support |
+| `./lab notebook 07` | [07 · Dynamic welds](notebooks/07_dynamic_weld.ipynb) | Press, tap or pull on the same overhang with permanent and breakable welds |
+
+Notebooks 06 and 07 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once, including after updating from Phase 4, then restart any open kernel.
+
+### Saving notebooks
+
+Run and save normally. After `./lab setup`, Git keeps code, Markdown, attachments, cell IDs, exercise tags and the project kernel. Outputs, execution counts, widget state and editor settings stay in your local files.
+
+Use `git diff -- notebooks/` to review lesson edits. If Git lists a notebook as modified after a run with an empty diff, use `./lab refresh-notebooks`. This also enables the filter in an existing clone. It refreshes only notebooks whose filtered contents already match the Git index.
 
 ![Bridge with a blue base, red piers, yellow beams and green crosspieces](media/bridge.png)
 
@@ -66,7 +77,7 @@ In VS Code, open the repository folder. Choose **Select Kernel → Python Enviro
 ```text
 CSSE RoBrickLab/
 ├── lab                       Setup and launch commands
-├── notebooks/                Lessons 00–05
+├── notebooks/                Lessons 00–07
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
 ├── calibration/              Standalone brick experiments and reference results
@@ -146,6 +157,20 @@ In the viewer select **4 Side** and **Load**, then press **Space** to watch the 
 
 [Two-brick simulation and Python examples](calibration/mujoco.md) · [Standalone solver](calibration/overhang/README.md#try-a-load-in-python) · [Calibration guide](calibration/README.md)
 
+### Break a weld with the UR5e
+
+![The same press leaves the permanent weld on and releases the Phase 5 weld](media/dynamic_weld.gif)
+
+In [notebook 07](notebooks/07_dynamic_weld.ipynb), select **Run live** to simulate both welds side by side. Change the press distance or try **Fast tap** and **Pull**. The charts show the measured tool force. BrickSim checks the [full force and torque](calibration/mujoco.md#dynamic-loads) at each attached physics step.
+
+```bash
+./lab notebook 07
+./lab dynamic                         # Headless press at 20 mm
+./lab dynamic --arm-mm 10             # Same travel, closer to the support
+./lab dynamic --action pull
+./lab dynamic --action tap --gif outputs/tap.gif
+```
+
 ## Tests and recordings
 
 ```bash
@@ -155,6 +180,6 @@ In the viewer select **4 Side** and **Load**, then press **Space** to watch the 
 ./lab demo --tool jaws --gif outputs/parallel_jaws.gif
 ```
 
-The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged.
+The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06 and 07 if the optional solver is missing.
 
 The [MuJoCo Menagerie UR5e](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/universal_robots_ur5e) model and meshes retain their [original licence](src/csse_robricklab/assets/ur5e/LICENSE).

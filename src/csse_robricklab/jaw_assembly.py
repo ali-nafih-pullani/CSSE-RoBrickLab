@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import mujoco as mj
 import numpy as np
 
-from .assembly import Error, finish_placement, measure
+from .assembly import Error, dynamic_weld, finish_placement, measure
 from .bricks import HEIGHT, STUD, Stack
 from .gripper import OPEN, command, pad_forces, normal_force
 from .robot import hold, motion_steps, move
@@ -51,21 +51,22 @@ def seating_check(overlap, error, load_n):
 
 
 class JawExperiment:
-    def __init__(self, stack=Stack(), *, overhang=None):
+    def __init__(self, stack=Stack(), *, overhang=None, dynamic=False):
         self.stack = stack
         self.overhang = overhang
         self.width_mm = 2000 * stack.piece.half_size[1]
         if self.width_mm + .2 > OPEN * 1000:
             raise ValueError("Brick is too wide for the open jaws")
         payload_x = overhang.payload_x(stack) if overhang else None
-        self.model = build_model(stack, tool="jaws", payload_x=payload_x)
+        self.model = build_model(stack, tool="jaws", payload_x=payload_x, dynamic=dynamic)
+        self.weld = dynamic_weld(self.model, overhang) if dynamic else None
         self.data = reset(self.model, mj.MjData(self.model))
 
     def set_gap(self, gap_mm, limit_n=1., seconds=.3, observe=None):
         """Apply a jaw command while holding the current arm targets."""
         steps = motion_steps(self.model, seconds)
         command(self.model, self.data, gap_mm, limit_n)
-        hold(self.model, self.data, steps, observe)
+        hold(self.model, self.data, steps, observe, weld=self.weld)
 
     def grasp(self, grip_n, observe=None):
         # Approach the sidewalls with clearance before applying the grip limit.
@@ -77,6 +78,8 @@ class JawExperiment:
         """Reset and perform a single trial. Checkpoints expose the live state."""
         m, d = self.model, self.data
         reset(m, d)
+        if self.weld is not None:
+            self.weld.reset()
         snap = m.equality("snap").id
 
         def mark(stage):
@@ -84,7 +87,7 @@ class JawExperiment:
                 checkpoint(stage, m, d)
 
         def go(pos, seconds, yaw=0.):
-            move(m, d, pos, seconds, yaw, observe)
+            move(m, d, pos, seconds, yaw, observe, weld=self.weld)
 
         up = np.array([0, 0, .08])
         pick = d.site("pickup").xpos.copy()

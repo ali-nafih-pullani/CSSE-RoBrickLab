@@ -49,7 +49,7 @@ def add_pad(wrist):
 
 
 def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center=BASE, fixed=(),
-                payload_x=None):
+                payload_x=None, dynamic=False):
     root = ET.parse(ASSETS / "ur5e.xml").getroot()
     root.remove(root.find("keyframe"))
     root.find("compiler").set("meshdir", str(ASSETS / "assets"))
@@ -63,6 +63,13 @@ def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center
     wrist = world.find(".//body[@name='wrist_3_link']")
     if tool == "pad":
         add_pad(wrist)
+        if dynamic:
+            # A rounded contact at the pad tip. The 1.8 mm stud clearance keeps
+            # it clear of the collision box during the normal suction grasp.
+            ET.SubElement(wrist, "geom", name="probe", type="sphere", size=".003",
+                          pos=vec([0, .1 + TOOL_LENGTH - .003, 0]), mass="0",
+                          solref=".004 1", solimp=".999 .9999 .0001", priority="2",
+                          rgba="1 .7 .15 1")
     elif tool == "jaws":
         # Smaller steps and a stiff friction constraint reduce slip in tiny contacts.
         root.find("option").attrib.update(timestep=".001", cone="elliptic", impratio="100")
@@ -116,7 +123,7 @@ def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center
     for name, first, second in welds:
         weld = ET.SubElement(equality, "weld", name=name, site1=first, site2=second,
                              active="false", solref=".005 1", torquescale="1")
-        if name == "snap" and payload_x is not None:
+        if name == "snap" and (payload_x is not None or dynamic):
             # The default soft weld bends by tens of degrees under the test load.
             weld.set("solimp", ".9999 .9999 .001")
     return mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))

@@ -55,6 +55,8 @@ def finish_placement(trial, outcome, mark, observe):
     m, d = trial.model, trial.data
     final = measure(d, "bottom", "target")
     stability = None
+    if trial.weld is not None and trial.weld.failure is not None:
+        outcome = "broken snap"
     if outcome == "assembled" and not final.fits():
         outcome = "unstable"
     if outcome == "assembled" and trial.overhang is not None:
@@ -71,14 +73,23 @@ def finish_placement(trial, outcome, mark, observe):
     return outcome, final, stability
 
 
+def dynamic_weld(model, overhang):
+    if overhang is not None:
+        raise ValueError("Choose either a prescribed static overhang or dynamic loading")
+    from .mechanics.dynamics import DynamicWeld
+    return DynamicWeld(model)
+
+
 class Experiment:
     def __init__(self, stack=Stack(), *, pickup_center=PICK, support_center=BASE, fixed=(),
-                 overhang=None):
+                 overhang=None, dynamic=False):
         self.stack = stack
         self.overhang = overhang
         payload_x = overhang.payload_x(stack, fixed) if overhang else None
         self.model = build_model(stack, pickup_center=pickup_center,
-                                 support_center=support_center, fixed=fixed, payload_x=payload_x)
+                                 support_center=support_center, fixed=fixed, payload_x=payload_x,
+                                 dynamic=dynamic)
+        self.weld = dynamic_weld(self.model, overhang) if dynamic else None
         self.data = mj.MjData(self.model)
         reset(self.model, self.data)
 
@@ -87,6 +98,8 @@ class Experiment:
         model = self.model
         d = self.data
         reset(model, d)
+        if self.weld is not None:
+            self.weld.reset()
         grip = model.equality("grip").id
         snap = model.equality("snap").id
 
@@ -95,7 +108,7 @@ class Experiment:
                 checkpoint(stage, model, d)
 
         def go(pos, seconds, yaw=0.0):
-            move(model, d, pos, seconds, yaw, observe)
+            move(model, d, pos, seconds, yaw, observe, weld=self.weld)
 
         mark("start")
         pick = d.site("pickup").xpos + [strategy.pick_mm / 1000, 0, 0]
