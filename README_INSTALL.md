@@ -16,13 +16,12 @@ Expect Python 3.10 on Ubuntu 22.04 and Python 3.12 on Ubuntu 24.04. Both release
 
 ## 2. Clone the repository
 
-On the GitHub repository page, select **Code → HTTPS** and copy the clone URL. Run the first three lines, paste the URL at the prompt and press **Enter**. Then run the remaining lines.
+Clone [CSSE RoBrickLab](https://github.com/ali-nafih-pullani/CSSE-RoBrickLab) into your projects folder.
 
 ```bash
 mkdir -p "$HOME/projects"
 cd "$HOME/projects"
-read -r -p "GitHub HTTPS clone URL: " repo_url
-git clone "$repo_url" "CSSE RoBrickLab"
+git clone https://github.com/ali-nafih-pullani/CSSE-RoBrickLab.git "CSSE RoBrickLab"
 cd "CSSE RoBrickLab"
 ls
 ```

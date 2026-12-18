@@ -10,7 +10,7 @@ CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Six notebooks cover motion
 
 **[Run the interactive bridge demo](visualization/README.md)** with `./lab bridge` after setup. Press **Space** to play.
 
-[Installation from scratch](README_INSTALL.md) · [Notebooks](#notebooks) · [Repository layout](#repository-layout) · [Viewer](#viewer)
+[GitHub](https://github.com/ali-nafih-pullani/CSSE-RoBrickLab) · [Installation from scratch](README_INSTALL.md) · [Notebooks](#notebooks) · [Repository layout](#repository-layout) · [Viewer](#viewer)
 
 ## Quick start
 
