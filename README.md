@@ -67,6 +67,7 @@ CSSE RoBrickLab/
 ├── notebooks/                Lessons 00–05
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
+├── calibration/              Standalone brick experiments and reference results
 ├── media/                    Images and recordings
 ├── visualization/            Interactive bridge replay and testing notes
 ├── scripts/                  Notebook cleanup for Git
@@ -123,6 +124,8 @@ Change one setting per run. Add `--viewer` to inspect the result.
 ```
 
 The model uses box contacts and visual studs. Welds simulate suction and attachment. The jaws grip by friction and require a support load of 0.20–0.70 N to attach. In the bridge, earlier placements stay fixed. These rules do not predict physical connection strength.
+
+The [calibration guide](calibration/README.md) shows how a separate BrickSim calculation estimates the load that two engaged studs can hold. [Repeat the 2×4 overhang experiment](calibration/overhang/README.md) or [compare the current and proposed MuJoCo steps](calibration/mujoco.md).
 
 ## Tests and recordings
 
