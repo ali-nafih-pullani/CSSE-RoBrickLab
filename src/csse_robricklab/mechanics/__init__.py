@@ -1,4 +1,4 @@
-"""BrickSim mechanics for a seated pair. Build the optional solver with ./lab solver."""
+"""BrickSim mechanics. Build the optional solver with ./lab solver."""
 
 try:
     from ._bricksim import LoadResult, OverhangSolver
@@ -10,5 +10,14 @@ except ModuleNotFoundError as exc:
     ) from exc
 
 from .overhang import Overhang, Stability
+from .ramp import ramp
 
-__all__ = ["LoadResult", "OverhangSolver", "Overhang", "Stability"]
+__all__ = ["LoadResult", "OverhangSolver", "Overhang", "Stability", "Assembly", "ramp"]
+
+
+def __getattr__(name):
+    # Keep the standalone calibration independent of MuJoCo.
+    if name == "Assembly":
+        from .multibrick import Assembly
+        return Assembly
+    raise AttributeError(name)

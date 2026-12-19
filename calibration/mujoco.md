@@ -112,35 +112,51 @@ A sudden step can excite the compliant weld and change the peak. The displayed p
 
 The probe contacts the brick's collision box. Studs remain visual in MuJoCo. BrickSim evaluates a fully seated connection at each instant. The impact and pull examples are simulations awaiting physical validation.
 
-## Further work for larger structures
+## Dynamic assemblies
 
-Loose supports, multiple load paths and progressive failure need further work.
+[Notebook 08](../notebooks/08_dynamic_bridge.ipynb) introduces Phase 6. Run `./lab solver` after updating and restart the kernel.
 
-### Keep track of all the supports
+```python
+from csse_robricklab.layouts import span
+from csse_robricklab.mechanics import Assembly, ramp
+from csse_robricklab.mechanics.build import place
 
-```text
-                    Beam
-                  /      \
-           2 studs        2 studs
-              /              \
-          Left pier       Right pier
-              \              /
-                Fixed base
+bridge = Assembly(span(), robot=True)
+for part in (1, 2, 3):
+    place(bridge, part)
+    if bridge.first or bridge.unresolved:
+        raise RuntimeError(bridge.first or bridge.last_error)
+ready = bridge.checkpoint()
+for offset in (0, 24):
+    bridge.restore(ready)
+    trace = ramp(bridge, 3, 1, offset)
+    print(trace.status, trace.added((0, 1)), trace.added((0, 2)))
+bridge.restore(ready)
+pull = ramp(bridge, 3, -20, 24)
+print(pull.status, pull.last.overloaded, pull.bracket_ms, pull.unresolved)
 ```
 
-A beam can send load through either pier. If the left joint breaks, the right joint may still hold. Recalculate the remaining connections before deciding what else comes loose. The two-brick test only covers one joint. A bridge needs a calculation for every brick in the connected group together.
+A positive ramp presses down. A negative ramp pulls up. The horizontal offset is measured in millimetres from the loaded brick's centre along world X. `added` subtracts the initial reaction, including the bridge's own weight. The 1 N push splits about equally at the centre, then about 0.15 N left and 0.85 N right at +24 mm.
 
-### Pass the right loads to the solver
+![How a Phase 6 assembly handles welds](../media/phase6_welds.svg)
 
-- At rest, include each brick's weight and any external pushes. Record where each force acts. A 1 N push 20 mm from the edge adds 20 N·mm of turning effect.
-- During motion, include changes in linear and angular momentum. Use forces and moments in the same coordinate system and time interval. Count each load once. The artificial forces that keep an internal weld closed are already being solved for.
-- For a fixed base, include the opposing force and turning effect from its fixture. For a loose base, allow the whole assembly to tip. The [load calculation](overhang/load.hpp) assumes a clamp.
-- Keep the original load calculation available for comparison with [BrickSim's moving-body calculation](https://github.com/intelligent-control-lab/BrickSim/blob/f8521493083f5d17942f0acff7d33564ded8b846/native/modules/bricksim/physx/breakage.cppm#L932-L1004).
+### Which joints count?
 
-### Release connections in a structure
+- Each ID indexes the plan. A joint is a pair of IDs in lower, upper order. The clamped base is 0 by default. `Assembly(span())` starts with all overlapping supports seated. `robot=True` starts with loose stock and seats all available supports together after each successful pickup.
+- Every movable brick keeps its own body. [Assembly](../src/csse_robricklab/mechanics/multibrick.py) uses one weld from a central brick or clamp to every other member of each group. The four-brick bridge has three welds and four stud connections. The ten-brick bridge has nine welds and fourteen connections.
+- The [strength calculation](bricksim/component.hpp) includes every seated joint in one solve per connected group per step. Internal box collisions are off. Touching faces in the same group can carry compression even without stud grip. Separate groups, the bench and the robot retain normal MuJoCo contact.
+- Use `fixed=()` for free flight, add `bench=True` for a table, or set `engaged=()` to start with loose parts at the planned locations. `connect((1, 3), (2, 3))` checks alignment and relative speed before committing either joint. `disconnect((2, 3))` is a manual intervention. Both operations update welds and collisions together.
 
-Give every brick that could fall a free joint. Prepare switchable [MuJoCo welds](https://mujoco.readthedocs.io/en/3.4.0/XMLreference.html#equality-weld) for candidate connections. Keep the list of stud connections separate from the welds that hold a group together.
+### Loads and results
 
-When the solver confirms an overload, update that list, release the affected weld through `data.eq_active` and restore collisions between newly separate groups. Avoid attaching the same pair again until it has separated and passed a fresh seating check. Let MuJoCo advance one step. The brick may fall, tip or come to rest on another support.
+Each tick uses acceleration and forces from that same MuJoCo solve. The required internal force is mass times acceleration minus smooth and external forces. The calculation also includes the turning effect about each brick centre. It excludes the artificial holding welds, keeps tool and contact forces, rotates into common brick axes and balances a clamp only when one exists. Free groups must balance on their own. `bridge.load(i, force_n, offset_mm, torque_nm)` sets a persistent force and couple in world axes.
 
-Use the [physical checks](README.md#3-check-a-prediction-with-fresh-bricks) before trusting these predictions for a real build. A single fixed mass limit would miss changes in support, lever length and direction of the applied force.
+The [monitor](../src/csse_robricklab/mechanics/components.py) checks convergence, certification and force and moment balance. A failed check records an unknown sample in `last_error` and increments `unresolved`. A certified relaxation above 0.001 stops the run and retains every overloaded joint at that step in `first.overloaded`. A later call to `step` returns the same event. Restore an earlier checkpoint to try a different load.
+
+The [ramp](../src/csse_robricklab/mechanics/ramp.py) repeats an overload with steps of at most 0.125 ms, preserving the original joint set in `coarse_edges`. The time window spans the last clear sample and the first overload, relative to the start of the ramp. Gaps suppress that window. A coarse overload that disappears on replay gives an unknown result. Refinement leaves the world at the smaller step until restoration.
+
+### Limits
+
+Use parallel, fully seated rectangular bricks, at most 30 per scene and one clamp per connected group. MuJoCo uses boxes, with studs for display. RoBrickLab uses 0.29 g per stud and trims 0.1 mm from each side. [BrickSim](bricksim/README.md) supplies the grip model. Its reference mass and dimensions can differ. Progressive release and collapse belong to Phase 7.
+
+Run `./lab test -q tests/test_multibrick.py` for the [checks](../tests/test_multibrick.py). The [physical checks](README.md#3-check-a-prediction-with-fresh-bricks) are still needed before treating a prediction as measured strength.

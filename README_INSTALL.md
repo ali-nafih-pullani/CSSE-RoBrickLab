@@ -68,7 +68,7 @@ Open the local link printed in the terminal. Select **CSSE RoBrickLab (.venv)**.
 
 Continue with notebooks 01–05 in the JupyterLab file browser. Stop the server with **Ctrl+C** in the terminal and confirm if prompted.
 
-For [06 · Breakable welds](notebooks/06_breakable_weld.ipynb) and [07 · Dynamic welds](notebooks/07_dynamic_weld.ipynb), [build BrickSim](calibration/overhang/README.md#repeat-the-experiment) with `./lab solver` first. Rebuild after upgrading from Phase 4 and restart your kernel. Run `./lab notebook 07` for the live comparison.
+For notebooks 06–08, [build BrickSim](calibration/overhang/README.md#repeat-the-experiment) with `./lab solver` first. Rebuild after updating to Phase 6 and restart your kernel. Use `./lab notebook 07` for the two-brick comparison or `./lab notebook 08` for the [live bridge experiment](notebooks/08_dynamic_bridge.ipynb).
 
 ## 6. Start a later session
 

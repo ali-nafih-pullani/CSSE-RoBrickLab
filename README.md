@@ -1,6 +1,6 @@
 # CSSE RoBrickLab
 
-CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Eight notebooks cover motion, gripping, contact forces, a ten-brick bridge and breakable welds.
+CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Nine notebooks cover motion, gripping, contact forces, breakable welds and how a ten-brick bridge shares a load.
 
 <p align="center">
   <a href="visualization/README.md">
@@ -59,8 +59,9 @@ Start with 00. Select **CSSE RoBrickLab (.venv)** and run cells in order with **
 | `./lab notebook 05` | [05 · Multi-brick bridge](notebooks/05_bridge.ipynb) | Build two piers, span the gap and join the beams |
 | `./lab notebook 06` | [06 · Breakable welds](notebooks/06_breakable_weld.ipynb) | Compare 80 g and 82 g, then move the load closer to the support |
 | `./lab notebook 07` | [07 · Dynamic welds](notebooks/07_dynamic_weld.ipynb) | Press, tap or pull on the same overhang with permanent and breakable welds |
+| `./lab notebook 08` | [08 · Dynamic bridge](notebooks/08_dynamic_bridge.ipynb) | Build in one scene, move a load between piers and find the first overloaded joint |
 
-Notebooks 06 and 07 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once, including after updating from Phase 4, then restart any open kernel.
+Notebooks 06–08 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once after updating to Phase 6, then restart any open kernel.
 
 ### Saving notebooks
 
@@ -77,7 +78,7 @@ In VS Code, open the repository folder. Choose **Select Kernel → Python Enviro
 ```text
 CSSE RoBrickLab/
 ├── lab                       Setup and launch commands
-├── notebooks/                Lessons 00–07
+├── notebooks/                Lessons 00–08
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
 ├── calibration/              Standalone brick experiments and reference results
@@ -171,6 +172,10 @@ In [notebook 07](notebooks/07_dynamic_weld.ipynb), select **Run live** to simula
 ./lab dynamic --action tap --gif outputs/tap.gif
 ```
 
+### Load a bridge
+
+Run `./lab notebook 08` after rebuilding the solver. [Phase 6](calibration/mujoco.md#dynamic-assemblies) checks all joined faces together, including both ends of a beam. It pauses on the first confirmed overload with all welds still active. The live demo lets you move the load, switch from pushing to pulling and replay individual steps.
+
 ## Tests and recordings
 
 ```bash
@@ -180,6 +185,6 @@ In [notebook 07](notebooks/07_dynamic_weld.ipynb), select **Run live** to simula
 ./lab demo --tool jaws --gif outputs/parallel_jaws.gif
 ```
 
-The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06 and 07 if the optional solver is missing.
+The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–08 if the optional solver is missing.
 
 The [MuJoCo Menagerie UR5e](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/universal_robots_ur5e) model and meshes retain their [original licence](src/csse_robricklab/assets/ur5e/LICENSE).

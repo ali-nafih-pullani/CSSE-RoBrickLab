@@ -20,10 +20,10 @@ def vec(values):
     return " ".join(map(str, values))
 
 
-def add_brick(world, name, brick, center):
+def add_brick(world, name, brick, center, *, movable=False):
     body = ET.SubElement(world, "body", name=name, pos=vec(center))
-    if name == "piece":
-        ET.SubElement(body, "freejoint", name="piece_free")
+    if name == "piece" or movable:
+        ET.SubElement(body, "freejoint", name=name + "_free")
     ET.SubElement(body, "geom", name=name, type="box", size=vec(brick.half_size),
                   mass=str(.00029 * brick.columns * brick.rows), rgba=brick.color,
                   solref=".005 1")
@@ -48,8 +48,8 @@ def add_pad(wrist):
                   quat="1 1 0 0", rgba="0 0 0 0")
 
 
-def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center=BASE, fixed=(),
-                payload_x=None, dynamic=False):
+def robot_scene(tool="pad", dynamic=False):
+    """UR5e, gripper, table and cameras before adding any bricks."""
     root = ET.parse(ASSETS / "ur5e.xml").getroot()
     root.remove(root.find("keyframe"))
     root.find("compiler").set("meshdir", str(ASSETS / "assets"))
@@ -101,6 +101,13 @@ def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center
     ]:
         ET.SubElement(world, "camera", name=name, pos=vec(pos), xyaxes=axes, fovy=fov)
 
+    return root
+
+
+def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center=BASE, fixed=(),
+                payload_x=None, dynamic=False):
+    root = robot_scene(tool, dynamic)
+    world = root.find("worldbody")
     for index, (brick, center) in enumerate(fixed):
         add_brick(world, f"fixed_{index}", brick, center)
     base = add_brick(world, "support", stack.base, support_center)

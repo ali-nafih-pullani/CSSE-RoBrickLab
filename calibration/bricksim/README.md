@@ -10,7 +10,7 @@
 
 ## How Python runs a load
 
-The [Python module](../../src/csse_robricklab/mechanics/__init__.py) calls the [C++ interface](../../native/bricksim/bindings.cpp) directly. Each solver keeps its [two-brick geometry](../overhang/fixture.hpp). Each load starts with a fresh calculation.
+The [Python module](../../src/csse_robricklab/mechanics/__init__.py) calls the [C++ interface](../../native/bricksim/bindings.cpp) directly. The original solver keeps its [two-brick geometry](../overhang/fixture.hpp). Phase 6 uses [ComponentSolver](component.hpp) to build the contacts for an entire connected group, including additional faces that can push without gripping. Both reuse the same numerical solver. Each load starts with a fresh calculation.
 
 ```text
 Python test ───┐

@@ -2,12 +2,13 @@
 #include <pybind11/stl.h>
 
 #include "../../calibration/overhang/load.hpp"
+#include "../../calibration/bricksim/component.hpp"
 
 namespace py = pybind11;
 using overhang::LoadResult;
 using overhang::OverhangSolver;
 
-static auto make_solver(std::string_view profile, double friction, double preload_n) {
+static auto settings(double friction, double preload_n) {
 	if (!std::isfinite(friction) || friction <= 0 ||
 	    !std::isfinite(preload_n) || preload_n <= 0) {
 		throw std::invalid_argument("Friction and preload must be finite and positive");
@@ -15,12 +16,42 @@ static auto make_solver(std::string_view profile, double friction, double preloa
 	bricksim::BreakageParameters parameters;
 	parameters.FrictionCoefficient = friction;
 	parameters.PreloadForce = preload_n;
-	return std::make_unique<OverhangSolver>(profile, parameters);
+	return parameters;
+}
+
+static auto make_solver(std::string_view profile, double friction, double preload_n) {
+	return std::make_unique<OverhangSolver>(profile, settings(friction, preload_n));
 }
 
 PYBIND11_MODULE(_bricksim, module) {
-	module.doc() = "BrickSim calculations for two fully seated 2x4 bricks.";
+	module.doc() = "BrickSim calculations for seated parallel bricks.";
 	const bricksim::BreakageParameters defaults;
+	using namespace bricksim;
+	py::class_<ComponentResult>(module, "ComponentResult")
+	    .def_readonly("converged", &ComponentResult::converged)
+	    .def_readonly("normal_converged", &ComponentResult::normal_converged)
+	    .def_readonly("certified", &ComponentResult::certified)
+	    .def_readonly("residual", &ComponentResult::residual)
+	    .def_readonly("projection", &ComponentResult::projection)
+	    .def_readonly("force_error", &ComponentResult::force_error)
+	    .def_readonly("torque_error", &ComponentResult::torque_error)
+	    .def_readonly("relaxation", &ComponentResult::relaxation)
+	    .def_readonly("utilization", &ComponentResult::utilization)
+	    .def_readonly("reactions", &ComponentResult::reactions);
+	py::class_<ComponentSolver>(module, "ComponentSolver")
+	    .def(py::init([](const std::vector<Cell>& parts, const std::vector<double>& masses,
+	                     const std::vector<Edge>& grips, const std::vector<Edge>& faces,
+	                     double inset, double friction, double preload) {
+		    return std::make_unique<ComponentSolver>(parts, masses, grips, faces,
+		                                             inset, settings(friction, preload));
+	    }), py::arg("parts"), py::arg("masses"), py::arg("grips"),
+	         py::arg("faces") = std::vector<Edge>{}, py::kw_only(), py::arg("inset") = .0001,
+	         py::arg("friction") = defaults.FrictionCoefficient,
+	         py::arg("preload_n") = defaults.PreloadForce)
+	    .def_property_readonly("point_count", &ComponentSolver::point_count)
+	    .def("solve", &ComponentSolver::solve, py::arg("demand"),
+	         "Required internal centre wrenches in component axes, N and N m.",
+	         py::call_guard<py::gil_scoped_release>());
 
 	py::class_<LoadResult>(module, "LoadResult")
 	    .def_readonly("stable", &LoadResult::stable)
