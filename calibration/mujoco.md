@@ -196,3 +196,21 @@ The ramp lasts 0.1 s by default. It stops loading when the target loses its last
 For a custom test, finish building first. Call `bridge.start_collapse()` once. Set the force with `bridge.load(...)` and call `bridge.step()`. A manual force persists until you change it. For a drop, use `fixed=(), bench=True, clearance_mm=20`. Inspect `bridge.failures` for the history and `bridge.halted` for a stop. A fresh ramp needs a fresh world or a restored pre-load checkpoint.
 
 Run `./lab test -q tests/test_collapse.py tests/test_multibrick.py`. Read the [release rules and measured results](phase6_vs_phase7.md) before interpreting a break.
+
+## Optional Phase 7.1 settings
+
+Rebuild with `./lab solver` and restart the kernel. Open [notebook 11](../notebooks/11_collapse_modes.ipynb) with `./lab notebook 11`. Leave out `config` to keep Phase 7. The optional profile changes the brick masses and sizes when the world is built. The release rule takes effect only after you start collapse.
+
+```python
+from dataclasses import replace
+from csse_robricklab.layouts import span
+from csse_robricklab.mechanics import Assembly, PHASE7, BRICKSIM, collapse_ramp
+
+for settings in (PHASE7, BRICKSIM, replace(BRICKSIM, cooldown_s=0.)):
+    world = Assembly(span(), bench=True, timestep=.000125, config=settings)
+    world.step(400)
+    trial = collapse_ramp(world, 3, -20, 24)
+    print(trial.config, trial.status, [f.removed for f in trial.failures])
+```
+
+`world.first` holds the first overload warning. It can precede a break or pass without one. Use `trial.failures` for actual releases. Check `trial.complete` before using the final groups. See the [settings, limits and drop trials](collapse_comparison/phase71.md). Run `./lab test -q tests/test_collapse_modes.py` for the new checks.

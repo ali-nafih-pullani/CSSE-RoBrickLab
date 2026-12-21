@@ -10,10 +10,11 @@ except ModuleNotFoundError as exc:
     ) from exc
 
 from .overhang import Overhang, Stability
+from .failure import BRICKSIM, PHASE7, CollapseConfig
 from .ramp import collapse_ramp, ramp
 
 __all__ = ["LoadResult", "OverhangSolver", "Overhang", "Stability", "Assembly", "ramp",
-           "collapse_ramp"]
+           "collapse_ramp", "CollapseConfig", "PHASE7", "BRICKSIM"]
 
 
 def __getattr__(name):

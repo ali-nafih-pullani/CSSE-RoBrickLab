@@ -4,6 +4,8 @@
 
 [Try the live comparison of our two modes](../notebooks/09_phase6_vs_phase7.ipynb) · [Explore collapses](../notebooks/10_progressive_collapse.ipynb) · [See the BrickSim demonstrations](https://intelligent-control-lab.github.io/BrickSim/)
 
+**New measurements.** The [collapse comparison](collapse_comparison/README.md) tests BrickSim's release code inside MuJoCo. Seven of nine cases left the same bricks connected. Three followed the same release sequence. All 27 Phase 7 drops using similar designs stopped early.
+
 ## What is being compared?
 
 | Name | What it means here |
@@ -80,19 +82,19 @@ A small example shows why time matters. A push totalling 0.002 N·s over 2 ms av
 | --- | --- | --- |
 | When is a joint overloaded? | Use the extra grip requested by the solver. A score above 0.001 qualifies after the numerical checks pass. | The copied native solver uses the same 0.001 allowance. The paper explains overload using a demand-to-capacity score above 1. The two numbers have different meanings. |
 | Which joint goes first? | Choose the largest extra-grip score in each affected group. Equal scores within 0.00000001 release together. | Section VI-C describes starting with the worst overloaded connection. Find the smallest set of overloaded connections containing it that separates the group. |
-| Must a failure separate the group? | No. A single grip can fail while a second path keeps the structure together. | Separation is part of the published selection rule. The description leaves open the case where no qualifying set can separate the group. |
-| What happens next? | Recheck after the next motion step. A face inside the group can still push. Across groups, ordinary box collisions resume. | The simulator repeats its check each step. The published detector also avoids removing every overloaded connection at once. |
+| Must a failure separate the group? | No. A single grip can fail while a second path keeps the structure together. | Yes. The native selector skips an overloaded grip when a healthy path still connects its ends. |
+| What happens next? | Recheck after the next motion step. A face inside the group can still push. Across groups, ordinary box collisions resume. | BrickSim checks each step. Its default settings block another break for 50 ms in a group whose connections just changed. |
 | What if the calculation is inconclusive? | Pause all groups. Record `unknown`. Keep earlier releases. Restore the previous state if the edit itself fails. | The reviewed sources do not establish an equivalent user-facing stop and recovery rule. |
 | Can the user inspect the first overload? | Phase 6 pauses with all grips. Phase 7 records the same first check and continues. | The full simulator demonstrates continuous assembly and breakage. This review did not establish an equivalent two-mode switch. |
 
-See the [local release rule](../src/csse_robricklab/mechanics/failure.py), [native tolerance](bricksim/solver.hpp) and [paper's selection rule](https://arxiv.org/html/2603.16853v1#S6.SS3). The paper describes the design. Exact tie handling and special cases in a particular upstream build require a matched run.
+See the [local release rule](../src/csse_robricklab/mechanics/failure.py), [native tolerance](bricksim/solver.hpp) and [paper's selection rule](https://arxiv.org/html/2603.16853v1#S6.SS3). The [source checks and paired trials](collapse_comparison/README.md) explain the effect of the 50 ms setting.
 
 ### One bridge, two possible interpretations
 
 The four-brick bridge has a base, two piers and a beam. Pull upward 24 mm to the right of centre. In the local fixed-position calculation, **10.50 N** gives the right end a score of **0.001647**. The left end scores **0.000178**. Only the right end exceeds 0.001.
 
 - **RoBrickLab** can release that right end. Three grips remain. Stop the pull immediately and the weakened bridge can stay in one piece.
-- **The paper's rule** looks for a set that separates the structure. Removing the right end alone leaves a path through the left pier. The example reveals a difference in the rules. It does not establish which joint a running BrickSim build would remove.
+- **BrickSim's selector** keeps the right end attached while the healthy path through the left pier remains. In a local test with a 10.55 N target, this kept the bridge together. Phase 7 detached the beam.
 - **A physical test** could pull until the right end first loosens. Stop and inspect both ends. Then repeat while continuing the pull. Count surviving grips as well as fallen pieces.
 
 In the local moving test, the right end released near 10.525 N. The next check released the left end near 10.562 N. Both feet survived. The [Phase 6 and 7 report](phase6_vs_phase7.md) explains why.

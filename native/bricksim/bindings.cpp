@@ -27,6 +27,11 @@ PYBIND11_MODULE(_bricksim, module) {
 	module.doc() = "BrickSim calculations for seated parallel bricks.";
 	const bricksim::BreakageParameters defaults;
 	using namespace bricksim;
+	module.def("brick_mass_kg", [](int columns, int rows) {
+		if (columns < 1 || rows < 1 || columns > 1000 || rows > 1000)
+			throw std::invalid_argument("Invalid brick dimensions");
+		return brick_mass_in_kg(columns, rows, BrickHeightPerPlate);
+	}, py::arg("columns"), py::arg("rows"));
 	py::class_<ComponentResult>(module, "ComponentResult")
 	    .def_readonly("converged", &ComponentResult::converged)
 	    .def_readonly("normal_converged", &ComponentResult::normal_converged)

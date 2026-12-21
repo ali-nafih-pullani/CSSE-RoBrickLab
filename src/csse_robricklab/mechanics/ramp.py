@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .failure import PHASE7, CollapseConfig
+
 if TYPE_CHECKING:
     from .components import Sample
     from .failure import Failure
@@ -116,6 +118,7 @@ class CollapseTrace(Trace):
     """One continuous run at the world's chosen step, including any free motion."""
     failures: tuple[Failure, ...] = ()
     final_groups: tuple = ()
+    config: CollapseConfig = PHASE7
 
     @property
     def complete(self):
@@ -140,15 +143,9 @@ class CollapseTrace(Trace):
         return tuple(round((s-self.baseline.time)*1000, 9) for s in (t-self.timestep, t))
 
 
-def collapse_ramp(world, index, force_n, offset_mm=0., *, seconds=.1, follow_s=.2,
-                  unload_on_split=True, unload_on_first=False, observe=None):
-    """Run a signed ramp and then coast. Use a fine timestep from the start.
-
-    Clear the test force after the last ramp sample, or earlier when the loaded
-    brick loses its path to the clamp. For a free group set unload_on_split=False.
-    Set unload_on_first=True to stop the load at any first grip loss instead.
-    An observer sees the just-solved sample and the post-release world.
-    """
+def _collapse_steps(world, index, force_n, offset_mm, seconds, follow_s,
+                    unload_on_split, unload_on_first):
+    """Advance one trial a step at a time, also used by the paired live demo."""
     from .failure import RampLoad
     steps = _validate(world, index, force_n, offset_mm, seconds)
     dt = world.model.opt.timestep
@@ -160,15 +157,33 @@ def collapse_ramp(world, index, force_n, offset_mm=0., *, seconds=.1, follow_s=.
     world.start_collapse()
     world._schedule = RampLoad(index, force_n, offset_mm, world.data.time, dt, steps,
                                unload_on_split, unload_on_first)
-    samples, loads = [], []
     for _ in range(steps+1+follow):
         value = world._schedule.value(world.data.time) if world._schedule else 0.
-        sample = world.step()
-        samples.append(sample)
-        loads.append(value)
-        if observe:
-            observe(world, sample, value, samples[0])
+        yield world.step(), value
         if world.halted:
             break
-    return CollapseTrace(samples[0], tuple(samples), tuple(loads), dt, offset_mm, world.unresolved,
-                         failures=world.failures, final_groups=world.groups)
+
+
+def _collapse_trace(world, history, offset_mm):
+    samples, loads = zip(*history)
+    return CollapseTrace(samples[0], samples, loads, world.model.opt.timestep, offset_mm,
+                         world.unresolved, failures=world.failures, final_groups=world.groups,
+                         config=world.config)
+
+
+def collapse_ramp(world, index, force_n, offset_mm=0., *, seconds=.1, follow_s=.2,
+                  unload_on_split=True, unload_on_first=False, observe=None):
+    """Run a signed ramp and then coast. Use a fine timestep from the start.
+
+    Clear the test force after the last ramp sample, or earlier when the loaded
+    brick loses its path to the clamp. For a free group set unload_on_split=False.
+    Set unload_on_first=True to stop the load at any first grip loss instead.
+    An observer sees the just-solved sample and the post-release world.
+    """
+    history = []
+    for sample, value in _collapse_steps(world, index, force_n, offset_mm, seconds, follow_s,
+                                          unload_on_split, unload_on_first):
+        history.append((sample, value))
+        if observe:
+            observe(world, sample, value, history[0][0])
+    return _collapse_trace(world, history, offset_mm)

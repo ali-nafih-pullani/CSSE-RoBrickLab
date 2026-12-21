@@ -62,8 +62,9 @@ Start with 00. Select **CSSE RoBrickLab (.venv)** and run cells in order with **
 | `./lab notebook 08` | [08 · Dynamic bridge](notebooks/08_dynamic_bridge.ipynb) | Build in one scene, move a load between piers and find the first overloaded joint |
 | `./lab notebook 09` | [09 · Phase 6 vs Phase 7](notebooks/09_phase6_vs_phase7.ipynb) | Run two simulations side by side and replay each break |
 | `./lab notebook 10` | [10 · Progressive collapse](notebooks/10_progressive_collapse.ipynb) | Try two to ten bricks and tell tipping, damage and splitting apart |
+| `./lab notebook 11` | [11 · Choose a collapse mode](notebooks/11_collapse_modes.ipynb) | Compare Phase 7 and the optional BrickSim preset live. Change the wait and replay each break |
 
-Notebooks 06–10 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once if you have not built it since Phase 6. Restart any open kernel.
+Notebooks 06–11 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once after updating to Phase 7.1. Restart any open kernel.
 
 ### Saving notebooks
 
@@ -80,7 +81,7 @@ In VS Code, open the repository folder. Choose **Select Kernel → Python Enviro
 ```text
 CSSE RoBrickLab/
 ├── lab                       Setup and launch commands
-├── notebooks/                Lessons 00–10
+├── notebooks/                Lessons 00–11
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
 ├── calibration/              Standalone brick experiments and reference results
@@ -182,6 +183,8 @@ Run `./lab notebook 08` after rebuilding the solver. [Phase 6](calibration/mujoc
 
 Open `./lab notebook 09`. Select **Bridge** and **Run live**. Watch the right end release first. Tick **Unload at first break** and run it again. The left end can survive. Open `./lab notebook 10` to try a falling staircase and a ten-brick deck.
 
+Phase 7.1 keeps the original settings. To try the optional preset, pass `config=BRICKSIM` when you create an `Assembly`, then use `collapse_ramp` or `start_collapse()`. [Notebook 11](notebooks/11_collapse_modes.ipynb) shows both settings side by side. See the [settings and drop tests](calibration/collapse_comparison/phase71.md) for what matches BrickSim.
+
 Read [how to run Phase 7](calibration/mujoco.md#progressive-collapse), [what changed since Phase 6](calibration/phase6_vs_phase7.md) and [how this project compares with BrickSim](calibration/mujoco_vs_bricksim.md).
 
 ## Tests and recordings
@@ -193,6 +196,6 @@ Read [how to run Phase 7](calibration/mujoco.md#progressive-collapse), [what cha
 ./lab demo --tool jaws --gif outputs/parallel_jaws.gif
 ```
 
-The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–10 if the optional solver is missing.
+The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–11 if the optional solver is missing.
 
 The [MuJoCo Menagerie UR5e](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/universal_robots_ur5e) model and meshes retain their [original licence](src/csse_robricklab/assets/ur5e/LICENSE).

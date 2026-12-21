@@ -7,11 +7,11 @@ import xml.etree.ElementTree as ET
 import mujoco as mj
 import numpy as np
 
-from ..bricks import HEIGHT, STUD
+from ..bricks import HEIGHT, PITCH, STUD
 from ..layouts import pickup_layout
 from ..scene import BASE, HOME, add_brick, robot_scene, vec
 from .components import Component, Sample, centers, evaluate, groups, interfaces
-from .failure import Failure, RampLoad, select_releases
+from .failure import PHASE7, CollapseConfig, Failure, RampLoad, select_releases
 
 
 @dataclass(frozen=True)
@@ -30,9 +30,10 @@ class Checkpoint:
     halted: bool
     failures: tuple[Failure, ...]
     schedule: RampLoad | None
+    group_since: tuple
 
 
-def _model(parts, fixed, position, design, timestep, robot, bench):
+def _model(parts, fixed, position, design, timestep, robot, bench, mass, inset):
     if robot:
         root = robot_scene(dynamic=True)
         world = root.find("worldbody")
@@ -47,7 +48,9 @@ def _model(parts, fixed, position, design, timestep, robot, bench):
     for i, part in enumerate(parts):
         body = add_brick(world, f"brick{i}", part.brick, position[i], movable=i not in fixed)
         # One bit per brick. Bit 0 stays available for bench and robot contacts.
-        body.find("geom").attrib.update(contype=str(2 << i), conaffinity=str((2 << len(parts))-1))
+        size = (part.brick.columns*PITCH/2-inset, part.brick.rows*PITCH/2-inset, HEIGHT/2)
+        body.find("geom").attrib.update(contype=str(2 << i), conaffinity=str((2 << len(parts))-1),
+                                        mass=str(mass[i]), size=vec(size))
         if robot and i not in fixed:
             ET.SubElement(body, "site", name=f"top{i}", pos=vec([0, 0, HEIGHT/2 + STUD]),
                           rgba="0 0 0 0")
@@ -71,7 +74,10 @@ class Assembly:
     """
 
     def __init__(self, parts, *, fixed=(0,), engaged=None, timestep=.002, robot=False,
-                 bench=False, friction=.2, preload_n=3.5, clearance_mm=0.):
+                 bench=False, friction=.2, preload_n=3.5, clearance_mm=0., config=PHASE7):
+        if not isinstance(config, CollapseConfig):
+            raise TypeError("Pass PHASE7, BRICKSIM or a CollapseConfig")
+        self._config = config
         self.parts = tuple(parts)
         n = len(self.parts)
         if not 1 <= n <= 30:
@@ -89,8 +95,17 @@ class Assembly:
             raise ValueError("Use a nonnegative drop clearance with fixed=()")
         if bench or clearance_mm:
             self.design[:, 2] += HEIGHT/2 + clearance_mm*.001 - self.design[:, 2].min()
-        self.mass = np.array([.00029*p.brick.columns*p.brick.rows for p in self.parts])
-        self._settings = friction, preload_n, .0001
+        if config.profile == "BrickSim":
+            from . import _bricksim
+            if not hasattr(_bricksim, "brick_mass_kg"):
+                raise RuntimeError("Run ./lab solver and restart the kernel for Phase 7.1")
+            self.mass = np.array([_bricksim.brick_mass_kg(p.brick.columns, p.brick.rows)
+                                  for p in self.parts])
+            inset = 0.
+        else:
+            self.mass = np.array([.00029*p.brick.columns*p.brick.rows for p in self.parts])
+            inset = .0001
+        self._settings = friction, preload_n, inset
         position = self.design.copy()
         if robot:
             if engaged:
@@ -98,7 +113,8 @@ class Assembly:
             engaged = ()
             for i, (_, center) in enumerate(pickup_layout(self.parts), 1):
                 position[i] = center
-        self.model = m = _model(self.parts, self.fixed, position, self.design, timestep, robot, bench)
+        self.model = m = _model(self.parts, self.fixed, position, self.design, timestep, robot,
+                                bench, self.mass, inset)
         self.data = d = mj.MjData(m)
         if robot:
             d.qpos[:6] = HOME
@@ -112,6 +128,9 @@ class Assembly:
                        if not (i in self.fixed and j in self.fixed)}
         self._artificial = np.zeros(m.neq, dtype=bool)
         self._artificial[list(self._links.values())] = True
+        self._link_ends = np.zeros((m.neq, 2), dtype=int)
+        for edge, eqid in self._links.items():
+            self._link_ends[eqid] = edge
         self._cache = {}
         self.events = []
         self.checks = self.unresolved = 0
@@ -119,8 +138,13 @@ class Assembly:
         self.progressive = self.halted = False
         self.failures = ()
         self._schedule = None
+        self._group_since = {}
         self._configure(frozenset(self.possible if engaged is None else engaged))
         mj.mj_forward(m, d)
+
+    @property
+    def config(self):
+        return self._config
 
     def _configure(self, engaged):
         """Prepare and validate the entire graph before changing any active constraint."""
@@ -148,6 +172,9 @@ class Assembly:
             components.append(group)
             welds.extend(tuple(sorted((group.root, i))) for i in ids if i != group.root)
 
+        # Cached components are unique by membership and grips. A rebuild
+        # starts a new wait only for the groups whose connections changed.
+        self._group_since = {g: self._group_since.get(g, self.data.time) for g in components}
         self.engaged, self.groups = engaged, groups_now
         self.components, self.welds = tuple(components), tuple(welds)
         self.model.geom_conaffinity[self._geom] = masks
@@ -204,13 +231,15 @@ class Assembly:
         mj.mj_getState(self.model, self.data, state, flag)
         return Checkpoint(self.model, state, self.engaged, self.model.opt.timestep, self.checks,
                           self.unresolved, self.last, self.last_error, tuple(self.events),
-                          self.first, self.progressive, self.halted, self.failures, self._schedule)
+                          self.first, self.progressive, self.halted, self.failures, self._schedule,
+                          tuple(self._group_since.items()))
 
     def restore(self, saved):
         if saved.model is not self.model:
             raise ValueError("Restore a checkpoint from this assembly")
         self.model.opt.timestep = saved.timestep
         self._configure(saved.engaged)
+        self._group_since = dict(saved.group_since)
         mj.mj_setState(self.model, self.data, saved.state, mj.mjtState.mjSTATE_INTEGRATION)
         self.checks, self.unresolved = saved.checks, saved.unresolved
         self.last, self.last_error = saved.last, saved.last_error
@@ -238,7 +267,14 @@ class Assembly:
 
     def _release(self, sample):
         """Commit all independent decisions together, without another integration."""
-        winners = select_releases(sample, self.components)
+        dt = self.model.opt.timestep
+        # BrickSim rounds positive waits to the nearest whole physics step.
+        wait = int(self.config.cooldown_s/dt + .5)
+        ready = (g for g, since in self._group_since.items()
+                 if round((self.data.time-since)/dt) >= wait)
+        winners = select_releases(sample, ready, self.config)
+        if not winners:
+            return False
         removed = frozenset(e for chosen in winners for e in chosen)
         if not removed or not removed <= self.engaged:
             raise RuntimeError("No matching certified grip to release")
@@ -249,7 +285,25 @@ class Assembly:
         self.failures += (Failure(
             self.data.time, self.model.opt.timestep, winners, before, self.groups,
             tuple(sorted(welds.difference(self.welds))), tuple(sorted(set(self.welds)-welds)),
-            applied, sample),)
+            applied, sample, self.config.policy, self.config),)
+        return True
+
+    def _correct_moments(self, internal, rotations, link_rows):
+        """Transport the measured turning forces to the rigid design centres."""
+        d = self.data
+        positions = d.xpos[self._body]
+        for group in self.components:
+            ids, root = group.indices, group.root
+            delta = positions[ids] - positions[root] - group.arms @ rotations[root].T
+            internal[ids, 3:] += np.cross(delta, internal[ids, :3])
+        # Each MuJoCo weld has three translational rows then three angular
+        # rows. Its equal and opposite forces act at slightly different points.
+        # Move both to their midpoint. Keep the angular rows and real contacts.
+        xyz = link_rows.reshape(-1, 6)[:, :3]
+        moment = .5 * np.cross(d.efc_pos[xyz], d.efc_force[xyz])
+        ends = self._link_ends[d.efc_id[xyz[:, 0]]]
+        for endpoint in ends.T:
+            np.add.at(internal[:, 3:], endpoint, -moment)
 
     def _measure(self, time):
         """Read the just-solved dynamics before refreshing any derived quantities."""
@@ -258,7 +312,8 @@ class Assembly:
         # actual contacts plus the robot grip. Drop only the artificial welds.
         rows = d.efc_force.copy()
         eq = np.flatnonzero(d.efc_type == int(mj.mjtConstraint.mjCNSTR_EQUALITY))
-        rows[eq[self._artificial[d.efc_id[eq]]]] = 0
+        link_rows = eq[self._artificial[d.efc_id[eq]]]
+        rows[link_rows] = 0
         external = np.zeros(m.nv)
         if d.nefc:
             mj.mj_mulJacTVec(m, d, external, rows)
@@ -268,6 +323,8 @@ class Assembly:
         internal[self._moving] = (inertia - d.qfrc_smooth - external)[self._dof]
         rotations = d.xmat[self._body].reshape(-1, 3, 3)
         internal[:, 3:] = np.einsum("ijk,ik->ij", rotations, internal[:, 3:])
+        if self.config.correct_moments:
+            self._correct_moments(internal, rotations, link_rows)
         return evaluate(self.components, internal, rotations, time)
 
     def _tick(self):
@@ -291,18 +348,19 @@ class Assembly:
             if self.progressive:
                 self.halted = True
                 return
+        released = False
         if self.last.overloaded:
             if self.first is None:
                 self.first = self.last
             if not self.progressive:
                 self.halted = True
                 return
-            self._release(self.last)
-        if schedule and ((schedule.unload_on_first and self.last.overloaded)
+            released = self._release(self.last)
+        if schedule and ((schedule.unload_on_first and released)
                          or schedule.finished(d.time, self.groups, self.fixed)):
             self.load(schedule.index, (0, 0, 0))
             self._schedule = None
-        if self.last.overloaded:
+        if released:
             # Preserve the solved sample above. Refresh contacts for the new graph.
             mj.mj_forward(m, d)
             if d.warning.number.any():

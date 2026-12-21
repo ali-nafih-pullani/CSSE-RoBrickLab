@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="904" height="385" viewBox="0 0 904 385" role="img" aria-labelledby="title description">
+  <title id="title">A 20 N pull on the same bridge</title>
+  <desc id="description">Phase 7 releases the right end at the 51.750 ms check and the left at 51.875. The optional BrickSim preset releases both together at 52 ms. The positions are schematic.</desc>
+  <defs>
+    <g id="bridge">
+      <rect x="3" y="58" width="172" height="12" rx="3" fill="#3268AD"/>
+      <rect x="19" y="33" width="30" height="25" rx="2" fill="#AE4937"/>
+      <rect x="129" y="33" width="30" height="25" rx="2" fill="#AE4937"/>
+      <rect x="14" y="3" width="150" height="17" rx="3" fill="#EFAE24"/>
+      <g text-anchor="middle" font-weight="bold" font-size="12">
+        <text x="89" y="16" fill="#142F48">3</text>
+        <text x="34" y="50" fill="#fff">1</text>
+        <text x="144" y="50" fill="#fff">2</text>
+      </g>
+    </g>
+    <g id="grip"><path d="M-10 26.5H10" stroke="#007363" stroke-width="7" stroke-linecap="round"/></g>
+    <g id="lost"><circle cy="26.5" r="10" fill="#A92C3D" stroke="white" stroke-width="1.5"/><path d="M-4 22.5L4 30.5M-4 30.5L4 22.5" stroke="white" stroke-width="2.4" stroke-linecap="round"/></g>
+  </defs>
+  <rect x="1" y="1" width="902" height="383" rx="16" fill="#F2F6F9" stroke="#D1DDE6"/>
+  <g font-family="Arial, sans-serif" fill="#142F48">
+    <text x="25" y="33" font-weight="bold" font-size="19">One beam, two release patterns</text>
+    <g transform="translate(633,-.5)">
+      <use href="#grip"/><text x="20" y="31" font-size="14">Attached</text>
+      <use href="#lost" x="125"/><text x="143" y="31" font-size="14">Released</text>
+    </g>
+    <path d="M24 50H880M24 214H880" stroke="#B7CBDA"/>
+    <text x="25" y="77" font-size="14">Check time</text>
+    <text x="25" y="132" font-weight="bold" font-size="17">Phase 7</text>
+    <text x="25" y="154" font-size="14">Default</text>
+    <text x="25" y="266" font-weight="bold" font-size="17">BrickSim preset</text>
+    <text x="25" y="288" font-size="14">Optional</text>
+    <text x="278" y="77" font-size="16" text-anchor="middle" font-weight="bold">51.750 ms</text>
+    <g transform="translate(189,94)">
+      <use href="#bridge"/>
+      <use href="#grip" x="34"/>
+      <use href="#lost" x="144"/>
+      <text x="89" y="97" font-size="15" text-anchor="middle" fill="#142F48">Right end off</text>
+    </g>
+    <g transform="translate(189,229)">
+      <use href="#bridge"/>
+      <use href="#grip" x="34"/>
+      <use href="#grip" x="144"/>
+      <text x="89" y="97" font-size="15" text-anchor="middle" fill="#007363">Both attached</text>
+    </g>
+    <text x="513" y="77" font-size="16" text-anchor="middle" font-weight="bold">51.875 ms</text>
+    <g transform="translate(424,94)">
+      <use href="#bridge"/>
+      <use href="#lost" x="34"/>
+      <use href="#lost" x="144"/>
+      <text x="89" y="97" font-size="15" text-anchor="middle" fill="#142F48">Left end off</text>
+    </g>
+    <g transform="translate(424,229)">
+      <use href="#bridge"/>
+      <use href="#grip" x="34"/>
+      <use href="#grip" x="144"/>
+      <text x="89" y="97" font-size="15" text-anchor="middle" fill="#007363">Both attached</text>
+    </g>
+    <text x="748" y="77" font-size="16" text-anchor="middle" font-weight="bold">52.000 ms</text>
+    <g transform="translate(659,94)">
+      <use href="#bridge"/>
+      <use href="#lost" x="34"/>
+      <use href="#lost" x="144"/>
+      <text x="89" y="97" font-size="15" text-anchor="middle" fill="#142F48">Beam free</text>
+    </g>
+    <g transform="translate(659,229)">
+      <use href="#bridge"/>
+      <use href="#lost" x="34"/>
+      <use href="#lost" x="144"/>
+      <text x="89" y="97" font-size="15" text-anchor="middle" fill="#142F48">Both off together</text>
+    </g>
+    <text x="25" y="364" font-size="13" fill="#435D73">20 N target pull  ·  24 mm right of centre  ·  0.125 ms steps  ·  Grip state after each check  ·  Positions simplified</text>
+  </g>
+</svg>

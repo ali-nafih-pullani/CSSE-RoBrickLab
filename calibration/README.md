@@ -85,3 +85,4 @@ Give each experiment its own folder under `calibration/`. Keep its question, set
 - [Phase 7](mujoco.md#progressive-collapse) follows joint releases and motion after a split. See also the [original plan](phase7.md).
 - [Phase 6 vs Phase 7](phase6_vs_phase7.md) compares the two modes and their test results.
 - [MuJoCo vs BrickSim](mujoco_vs_bricksim.md) compares the two implementations and their limits.
+- [Collapse comparison](collapse_comparison/README.md) checks BrickSim's published drops and runs both release rules on the same nine loads.
