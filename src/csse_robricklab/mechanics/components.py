@@ -9,6 +9,7 @@ from ..bricks import HEIGHT, PITCH
 from . import _bricksim
 
 Edge = tuple[int, int]
+OVERLOAD_TOLERANCE = .001
 
 
 def centers(parts):
@@ -173,5 +174,5 @@ def evaluate(components, internal, rotations, time):
         if error:
             errors.append(f"{group.ids} {error}")
     overloaded = tuple(sorted(edge for edge, r in reactions.items()
-                              if r.relaxation is not None and r.relaxation > .001))
+                              if r.relaxation is not None and r.relaxation > OVERLOAD_TOLERANCE))
     return Sample(time, reactions, tuple(balances), overloaded, tuple(errors))

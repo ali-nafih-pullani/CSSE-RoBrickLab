@@ -81,3 +81,7 @@ Give each experiment its own folder under `calibration/`. Keep its question, set
 - [`overhang/`](overhang/README.md) contains the fixed-base test, examples and saved data.
 - [`bricksim/`](bricksim/README.md) contains the shared C++ solver, contact calculations and licence.
 - [`mujoco.md`](mujoco.md) shows how the prediction controls a two-brick snap in MuJoCo.
+- [`verification.md`](verification.md) records the Phase 1–6 checks and remaining issues.
+- [Phase 7](mujoco.md#progressive-collapse) follows joint releases and motion after a split. See also the [original plan](phase7.md).
+- [Phase 6 vs Phase 7](phase6_vs_phase7.md) compares the two modes and their test results.
+- [MuJoCo vs BrickSim](mujoco_vs_bricksim.md) compares the two implementations and their limits.

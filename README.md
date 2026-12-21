@@ -1,6 +1,6 @@
 # CSSE RoBrickLab
 
-CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Nine notebooks cover motion, gripping, contact forces, breakable welds and how a ten-brick bridge shares a load.
+CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Eleven notebooks cover motion, gripping, contact forces, bridge building and progressive collapse.
 
 <p align="center">
   <a href="visualization/README.md">
@@ -60,8 +60,10 @@ Start with 00. Select **CSSE RoBrickLab (.venv)** and run cells in order with **
 | `./lab notebook 06` | [06 · Breakable welds](notebooks/06_breakable_weld.ipynb) | Compare 80 g and 82 g, then move the load closer to the support |
 | `./lab notebook 07` | [07 · Dynamic welds](notebooks/07_dynamic_weld.ipynb) | Press, tap or pull on the same overhang with permanent and breakable welds |
 | `./lab notebook 08` | [08 · Dynamic bridge](notebooks/08_dynamic_bridge.ipynb) | Build in one scene, move a load between piers and find the first overloaded joint |
+| `./lab notebook 09` | [09 · Phase 6 vs Phase 7](notebooks/09_phase6_vs_phase7.ipynb) | Run two simulations side by side and replay each break |
+| `./lab notebook 10` | [10 · Progressive collapse](notebooks/10_progressive_collapse.ipynb) | Try two to ten bricks and tell tipping, damage and splitting apart |
 
-Notebooks 06–08 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once after updating to Phase 6, then restart any open kernel.
+Notebooks 06–10 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once if you have not built it since Phase 6. Restart any open kernel.
 
 ### Saving notebooks
 
@@ -71,14 +73,14 @@ Use `git diff -- notebooks/` to review lesson edits. If Git lists a notebook as 
 
 ![Bridge with a blue base, red piers, yellow beams and green crosspieces](media/bridge.png)
 
-In VS Code, open the repository folder. Choose **Select Kernel → Python Environments** and select `.venv/bin/python`. The first cell should print `CSSE RoBrickLab environment ready.`
+In VS Code, open the repository folder. Choose **Select Kernel → Python Environments** and select `.venv/bin/python`. The first code cell of notebook 00 should print `CSSE RoBrickLab environment ready.`
 
 ## Repository layout
 
 ```text
 CSSE RoBrickLab/
 ├── lab                       Setup and launch commands
-├── notebooks/                Lessons 00–08
+├── notebooks/                Lessons 00–10
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
 ├── calibration/              Standalone brick experiments and reference results
@@ -176,6 +178,12 @@ In [notebook 07](notebooks/07_dynamic_weld.ipynb), select **Run live** to simula
 
 Run `./lab notebook 08` after rebuilding the solver. [Phase 6](calibration/mujoco.md#dynamic-assemblies) checks all joined faces together, including both ends of a beam. It pauses on the first confirmed overload with all welds still active. The live demo lets you move the load, switch from pushing to pulling and replay individual steps.
 
+### Follow a collapse
+
+Open `./lab notebook 09`. Select **Bridge** and **Run live**. Watch the right end release first. Tick **Unload at first break** and run it again. The left end can survive. Open `./lab notebook 10` to try a falling staircase and a ten-brick deck.
+
+Read [how to run Phase 7](calibration/mujoco.md#progressive-collapse), [what changed since Phase 6](calibration/phase6_vs_phase7.md) and [how this project compares with BrickSim](calibration/mujoco_vs_bricksim.md).
+
 ## Tests and recordings
 
 ```bash
@@ -185,6 +193,6 @@ Run `./lab notebook 08` after rebuilding the solver. [Phase 6](calibration/mujoc
 ./lab demo --tool jaws --gif outputs/parallel_jaws.gif
 ```
 
-The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–08 if the optional solver is missing.
+The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–10 if the optional solver is missing.
 
 The [MuJoCo Menagerie UR5e](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/universal_robots_ur5e) model and meshes retain their [original licence](src/csse_robricklab/assets/ur5e/LICENSE).

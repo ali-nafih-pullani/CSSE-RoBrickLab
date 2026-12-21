@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .components import Sample
+    from .failure import Failure
 
 REPLAY_STEP = .000125  # 0.25 ms still merges the two ends of the span at 32 mm.
 
@@ -43,9 +44,34 @@ class Trace:
     def added(self, edge, index=-1):
         """Change in vertical force on the upper brick, positive for support."""
         sample = self.samples[index]
-        if self.baseline.errors or sample.errors:
+        if (self.baseline.errors or sample.errors or edge not in sample.reactions
+                or edge not in self.baseline.reactions):
             return None
         return sample.reactions[edge].vertical_n - self.baseline.reactions[edge].vertical_n
+
+
+def _validate(world, index, force_n, offset_mm, seconds):
+    import numpy as np
+
+    if world.halted or world.progressive:
+        raise RuntimeError("Restore a pre-overload checkpoint before a new ramp")
+    if not np.isfinite([force_n, offset_mm, seconds]).all() or seconds < world.model.opt.timestep:
+        raise ValueError("Use finite loads, offsets and at least one step of ramp time")
+    if index in world.fixed or not 0 <= index < len(world.parts):
+        raise ValueError("Choose a movable brick")
+    if not any(index in g.ids for g in world.components):
+        raise ValueError("The chosen brick is not connected")
+    if world.data.body(f"brick{index}").xfrc_applied.any():
+        raise ValueError("Clear the test load or restore an unloaded checkpoint first")
+    return _ticks(seconds, world.model.opt.timestep)
+
+
+def _ticks(seconds, dt):
+    from math import isclose, isfinite
+    if not isfinite(seconds) or seconds < 0 or not isclose(
+            round(seconds/dt)*dt, seconds, rel_tol=0, abs_tol=1e-10):
+        raise ValueError("Choose a nonnegative duration that is a whole number of steps")
+    return round(seconds/dt)
 
 
 def ramp(world, index, force_n, offset_mm=0., *, seconds=.1, refine=True, observe=None):
@@ -57,23 +83,11 @@ def ramp(world, index, force_n, offset_mm=0., *, seconds=.1, refine=True, observ
     each step, including the refined pass. Observers must not change the world.
     """
     import numpy as np
-
-    if world.first:
-        raise RuntimeError("Restore a pre-overload checkpoint before a new ramp")
-    if not np.isfinite([force_n, offset_mm, seconds]).all() or seconds < world.model.opt.timestep:
-        raise ValueError("Use finite loads, offsets and at least one step of ramp time")
-    if index in world.fixed or not 0 <= index < len(world.parts):
-        raise ValueError("Choose a movable brick")
-    if not any(index in g.ids for g in world.components):
-        raise ValueError("The chosen brick is not connected")
-    if world.data.body(f"brick{index}").xfrc_applied.any():
-        raise ValueError("Clear the test load or restore an unloaded checkpoint first")
+    _validate(world, index, force_n, offset_mm, seconds)
 
     def run(coarse=None):
         dt = world.model.opt.timestep
-        steps = round(seconds/dt)
-        if not np.isclose(steps*dt, seconds, rtol=0, atol=1e-10):
-            raise ValueError("Choose a duration that is a whole number of steps")
+        steps = _ticks(seconds, dt)
         samples, loads = [], []
         for i in range(steps+1):
             u = i/steps
@@ -95,3 +109,66 @@ def ramp(world, index, force_n, offset_mm=0., *, seconds=.1, refine=True, observ
         world.model.opt.timestep /= 2 ** int(np.ceil(np.log2(result.timestep / REPLAY_STEP)))
         result = run(result.last.overloaded)
     return result
+
+
+@dataclass(frozen=True)
+class CollapseTrace(Trace):
+    """One continuous run at the world's chosen step, including any free motion."""
+    failures: tuple[Failure, ...] = ()
+    final_groups: tuple = ()
+
+    @property
+    def complete(self):
+        return not self.unresolved
+
+    @property
+    def status(self):
+        if not self.complete:
+            return "unknown"
+        if any(f.split for f in self.failures):
+            return "split"
+        return "damaged" if self.failures else "holding"
+
+    @property
+    def bracket_ms(self):
+        """Bound the first release decision even if the run later comes to rest."""
+        if not self.failures:
+            return None
+        t = self.failures[0].sample.time
+        if t <= self.baseline.time:
+            return None
+        return tuple(round((s-self.baseline.time)*1000, 9) for s in (t-self.timestep, t))
+
+
+def collapse_ramp(world, index, force_n, offset_mm=0., *, seconds=.1, follow_s=.2,
+                  unload_on_split=True, unload_on_first=False, observe=None):
+    """Run a signed ramp and then coast. Use a fine timestep from the start.
+
+    Clear the test force after the last ramp sample, or earlier when the loaded
+    brick loses its path to the clamp. For a free group set unload_on_split=False.
+    Set unload_on_first=True to stop the load at any first grip loss instead.
+    An observer sees the just-solved sample and the post-release world.
+    """
+    from .failure import RampLoad
+    steps = _validate(world, index, force_n, offset_mm, seconds)
+    dt = world.model.opt.timestep
+    follow = _ticks(follow_s, dt)
+    if unload_on_first:
+        unload_on_split = False
+    if unload_on_split and not any(index in g and world.fixed.intersection(g) for g in world.groups):
+        raise ValueError("Use unload_on_split=False for a free group")
+    world.start_collapse()
+    world._schedule = RampLoad(index, force_n, offset_mm, world.data.time, dt, steps,
+                               unload_on_split, unload_on_first)
+    samples, loads = [], []
+    for _ in range(steps+1+follow):
+        value = world._schedule.value(world.data.time) if world._schedule else 0.
+        sample = world.step()
+        samples.append(sample)
+        loads.append(value)
+        if observe:
+            observe(world, sample, value, samples[0])
+        if world.halted:
+            break
+    return CollapseTrace(samples[0], tuple(samples), tuple(loads), dt, offset_mm, world.unresolved,
+                         failures=world.failures, final_groups=world.groups)

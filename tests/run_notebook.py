@@ -5,7 +5,8 @@ import nbformat
 from nbclient import NotebookClient
 
 for path in sorted(Path("notebooks").glob("*.ipynb")):
-    if path.stem in ("06_breakable_weld", "07_dynamic_weld", "08_dynamic_bridge"):
+    if path.stem in ("06_breakable_weld", "07_dynamic_weld", "08_dynamic_bridge",
+                     "09_phase6_vs_phase7", "10_progressive_collapse"):
         try:
             import csse_robricklab.mechanics
         except ModuleNotFoundError as exc:

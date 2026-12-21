@@ -11,7 +11,7 @@ from csse_robricklab.layouts import plan, span
 from csse_robricklab.structure import Placement
 
 mechanics = pytest.importorskip("csse_robricklab.mechanics", exc_type=ModuleNotFoundError)
-from csse_robricklab.mechanics import Assembly, _bricksim, ramp
+from csse_robricklab.mechanics import Assembly, _bricksim, collapse_ramp, ramp
 from csse_robricklab.mechanics.build import place
 
 
@@ -231,10 +231,19 @@ def test_full_robot_bridge_matches_preassembled_bridge():
     assert len(world.engaged) == 14 and len(world.welds) == 9
     for bridge in (world, Assembly(parts)):
         bridge.step(40)
+        ready = bridge.checkpoint()
         trace = ramp(bridge, 8, 1)
         assert trace.status == "holding"
         for e in ((0, 1), (0, 2)):
             assert trace.added(e) == pytest.approx(.5, abs=.001)
+
+        # Switch to Phase 7 on the completed build, with the tool already parked.
+        bridge.restore(ready)
+        bridge.model.opt.timestep = .000125
+        pull = collapse_ramp(bridge, 8, -40, follow_s=.01)
+        assert pull.status == "split" and bridge.broken == {(5, 8), (6, 8)}
+        assert (8,) in bridge.groups and bridge.data.eq_active.sum() == 8
+    assert world.model is model and world.data is data
 
 
 def test_notebook_comparison_and_live_replay(monkeypatch):

@@ -1,4 +1,4 @@
-"""One persistent MuJoCo world. Stop at first overload without removing a grip."""
+"""One MuJoCo world. Inspect the first overload or follow successive releases."""
 
 from dataclasses import dataclass
 from itertools import combinations
@@ -11,6 +11,7 @@ from ..bricks import HEIGHT, STUD
 from ..layouts import pickup_layout
 from ..scene import BASE, HOME, add_brick, robot_scene, vec
 from .components import Component, Sample, centers, evaluate, groups, interfaces
+from .failure import Failure, RampLoad, select_releases
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,11 @@ class Checkpoint:
     last: Sample | None
     last_error: Sample | None
     events: tuple
+    first: Sample | None
+    progressive: bool
+    halted: bool
+    failures: tuple[Failure, ...]
+    schedule: RampLoad | None
 
 
 def _model(parts, fixed, position, design, timestep, robot, bench):
@@ -65,7 +71,7 @@ class Assembly:
     """
 
     def __init__(self, parts, *, fixed=(0,), engaged=None, timestep=.002, robot=False,
-                 bench=False, friction=.2, preload_n=3.5):
+                 bench=False, friction=.2, preload_n=3.5, clearance_mm=0.):
         self.parts = tuple(parts)
         n = len(self.parts)
         if not 1 <= n <= 30:
@@ -79,6 +85,10 @@ class Assembly:
         self.possible = interfaces(self.parts)
         self.design = centers(self.parts)
         self.design += BASE - self.design[0]
+        if not np.isfinite(clearance_mm) or clearance_mm < 0 or (clearance_mm and self.fixed):
+            raise ValueError("Use a nonnegative drop clearance with fixed=()")
+        if bench or clearance_mm:
+            self.design[:, 2] += HEIGHT/2 + clearance_mm*.001 - self.design[:, 2].min()
         self.mass = np.array([.00029*p.brick.columns*p.brick.rows for p in self.parts])
         self._settings = friction, preload_n, .0001
         position = self.design.copy()
@@ -106,6 +116,9 @@ class Assembly:
         self.events = []
         self.checks = self.unresolved = 0
         self.last = self.last_error = self.first = None
+        self.progressive = self.halted = False
+        self.failures = ()
+        self._schedule = None
         self._configure(frozenset(self.possible if engaged is None else engaged))
         mj.mj_forward(m, d)
 
@@ -161,7 +174,7 @@ class Assembly:
 
     def connect(self, *edges):
         """Seat all supplied lower/upper pairs at one boundary or leave the graph alone."""
-        if self.first:
+        if self.halted or self.progressive:
             raise RuntimeError("Restore a pre-overload checkpoint first")
         if not edges or not set(edges).issubset(self.possible):
             raise ValueError("No matching stud overlap")
@@ -172,7 +185,7 @@ class Assembly:
 
     def disconnect(self, *edges):
         """Explicit experiment intervention. Overload never calls this method."""
-        if self.first:
+        if self.halted or self.progressive:
             raise RuntimeError("Restore a pre-overload checkpoint first")
         if not edges or not set(edges).issubset(self.engaged):
             raise ValueError("Unknown connection")
@@ -190,7 +203,8 @@ class Assembly:
         state = np.empty(mj.mj_stateSize(self.model, flag))
         mj.mj_getState(self.model, self.data, state, flag)
         return Checkpoint(self.model, state, self.engaged, self.model.opt.timestep, self.checks,
-                          self.unresolved, self.last, self.last_error, tuple(self.events))
+                          self.unresolved, self.last, self.last_error, tuple(self.events),
+                          self.first, self.progressive, self.halted, self.failures, self._schedule)
 
     def restore(self, saved):
         if saved.model is not self.model:
@@ -200,9 +214,42 @@ class Assembly:
         mj.mj_setState(self.model, self.data, saved.state, mj.mjtState.mjSTATE_INTEGRATION)
         self.checks, self.unresolved = saved.checks, saved.unresolved
         self.last, self.last_error = saved.last, saved.last_error
-        self.first = self.last if self.last and self.last.overloaded else None
+        self.first, self.progressive, self.halted = saved.first, saved.progressive, saved.halted
+        self.failures, self._schedule = saved.failures, saved.schedule
         self.events = list(saved.events)
+        # Warning counters are cumulative and outside mjSTATE_INTEGRATION.
+        self.data.warning.number[:] = 0
+        # Forward dynamics may overwrite the acceleration used to seed the next solve.
+        warmstart = self.data.qacc_warmstart.copy()
         mj.mj_forward(self.model, self.data)
+        self.data.qacc_warmstart[:] = warmstart
+
+    @property
+    def broken(self):
+        return frozenset(e for event in self.failures for e in event.removed)
+
+    def start_collapse(self):
+        """Enable releases before loading. Restore a checkpoint to undo this choice."""
+        if self.halted or self.unresolved or self.progressive:
+            raise RuntimeError("Restore a clean pre-load checkpoint before arming collapse")
+        if not self.engaged:
+            raise ValueError("Seat at least one joint before arming collapse")
+        self.progressive = True
+
+    def _release(self, sample):
+        """Commit all independent decisions together, without another integration."""
+        winners = select_releases(sample, self.components)
+        removed = frozenset(e for chosen in winners for e in chosen)
+        if not removed or not removed <= self.engaged:
+            raise RuntimeError("No matching certified grip to release")
+        before, welds = self.groups, set(self.welds)
+        applied = tuple((i, tuple(row)) for i, row in
+                        enumerate(self.data.xfrc_applied[self._body]) if row.any())
+        self._configure(self.engaged - removed)
+        self.failures += (Failure(
+            self.data.time, self.model.opt.timestep, winners, before, self.groups,
+            tuple(sorted(welds.difference(self.welds))), tuple(sorted(set(self.welds)-welds)),
+            applied, sample),)
 
     def _measure(self, time):
         """Read the just-solved dynamics before refreshing any derived quantities."""
@@ -223,29 +270,59 @@ class Assembly:
         internal[:, 3:] = np.einsum("ijk,ik->ij", rotations, internal[:, 3:])
         return evaluate(self.components, internal, rotations, time)
 
-    def step(self, nstep=1):
-        """Advance up to nstep ticks. The first confirmed overload latches the scene."""
-        if type(nstep) is not int or nstep < 1:
-            raise ValueError("Expected a positive whole number of steps")
-        if self.first:
-            return self.first
+    def _tick(self):
         m, d = self.model, self.data
-        for _ in range(nstep):
-            time = d.time
-            mj.mj_step(m, d)
-            if d.warning.number.any():
-                raise RuntimeError("MuJoCo numerical warning. Restore a checkpoint.")
-            if not self.components:
-                self.last = Sample(time, {}, (), (), ())
-                continue
+        time, schedule = d.time, self._schedule
+        if schedule:
+            if m.opt.timestep != schedule.timestep:
+                raise RuntimeError("Keep the scheduled timestep until the load ends")
+            self.load(schedule.index, (0, 0, -schedule.value(time)), (schedule.offset_mm, 0, 0))
+        mj.mj_step(m, d)
+        if d.warning.number.any():
+            raise RuntimeError("MuJoCo numerical warning. Restore a checkpoint.")
+        if self.components:
             self.last = self._measure(time)
             self.checks += 1
-            if self.last.errors:
-                self.last_error = self.last
-                self.unresolved += 1
-            if self.last.overloaded:
+        else:
+            self.last = Sample(time, {}, (), (), ())
+        if self.last.errors:
+            self.last_error = self.last
+            self.unresolved += 1
+            if self.progressive:
+                self.halted = True
+                return
+        if self.last.overloaded:
+            if self.first is None:
                 self.first = self.last
+            if not self.progressive:
+                self.halted = True
+                return
+            self._release(self.last)
+        if schedule and ((schedule.unload_on_first and self.last.overloaded)
+                         or schedule.finished(d.time, self.groups, self.fixed)):
+            self.load(schedule.index, (0, 0, 0))
+            self._schedule = None
+        if self.last.overloaded:
+            # Preserve the solved sample above. Refresh contacts for the new graph.
+            mj.mj_forward(m, d)
+            if d.warning.number.any():
+                raise RuntimeError("MuJoCo warning during release")
+
+    def step(self, nstep=1):
+        """Advance up to nstep ticks. In Phase 7 inspect failures for intermediate events."""
+        if type(nstep) is not int or nstep < 1:
+            raise ValueError("Expected a positive whole number of steps")
+        for _ in range(nstep):
+            if self.halted:
                 break
+            saved = self.checkpoint() if self.progressive else None
+            try:
+                self._tick()
+            except Exception:
+                if saved is not None:
+                    self.restore(saved)
+                    self.halted = True
+                raise
         return self.last
 
     def load(self, index, force_n, offset_mm=(0, 0, 0), torque_nm=(0, 0, 0)):

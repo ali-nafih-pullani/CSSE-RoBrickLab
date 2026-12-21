@@ -138,7 +138,14 @@ print(pull.status, pull.last.overloaded, pull.bracket_ms, pull.unresolved)
 
 A positive ramp presses down. A negative ramp pulls up. The horizontal offset is measured in millimetres from the loaded brick's centre along world X. `added` subtracts the initial reaction, including the bridge's own weight. The 1 N push splits about equally at the centre, then about 0.15 N left and 0.85 N right at +24 mm.
 
-![How a Phase 6 assembly handles welds](../media/phase6_welds.svg)
+The same four-brick bridge has different physical grips and software links.
+
+| What the links represent | Connected pairs | Count |
+| --- | --- | ---: |
+| Physical grips between touching bricks | Base to each pier, then each pier to the beam | 4 |
+| MuJoCo welds that keep the bridge together | Base to each pier and base to beam | 3 |
+
+Use the [side-by-side demo](../notebooks/09_phase6_vs_phase7.ipynb) to see the physical grips change.
 
 ### Which joints count?
 
@@ -157,6 +164,35 @@ The [ramp](../src/csse_robricklab/mechanics/ramp.py) repeats an overload with st
 
 ### Limits
 
-Use parallel, fully seated rectangular bricks, at most 30 per scene and one clamp per connected group. MuJoCo uses boxes, with studs for display. RoBrickLab uses 0.29 g per stud and trims 0.1 mm from each side. [BrickSim](bricksim/README.md) supplies the grip model. Its reference mass and dimensions can differ. Progressive release and collapse belong to Phase 7.
+Use parallel, fully seated rectangular bricks, at most 30 per scene and one clamp per connected group. MuJoCo uses boxes, with studs for display. RoBrickLab uses 0.29 g per stud and trims 0.1 mm from each side. [BrickSim](bricksim/README.md) supplies the grip model. Its reference mass and dimensions can differ.
 
 Run `./lab test -q tests/test_multibrick.py` for the [checks](../tests/test_multibrick.py). The [physical checks](README.md#3-check-a-prediction-with-fresh-bricks) are still needed before treating a prediction as measured strength.
+
+## Progressive collapse
+
+Use [notebook 09](../notebooks/09_phase6_vs_phase7.ipynb) to compare the modes. Try [notebook 10](../notebooks/10_progressive_collapse.ipynb) for drops, partial damage and a moving staircase.
+
+```python
+from csse_robricklab.layouts import span
+from csse_robricklab.mechanics import Assembly, collapse_ramp
+
+bridge = Assembly(span(), bench=True, timestep=0.000125)
+bridge.step(400)
+ready = bridge.checkpoint()
+for stop in (True, False):
+    bridge.restore(ready)
+    trial = collapse_ramp(bridge, 3, -20, 24, unload_on_first=stop)
+    print(trial.status, trial.final_groups)
+    for event in trial.failures:
+        print(event.sample.time, event.time, event.removed, event.after)
+    if not trial.complete:
+        print(trial.last.errors)
+```
+
+The first time is the start of the checked step. The second is when the grip changes. Both are in seconds from the start of the simulation. Subtract `trial.baseline.time` to get seconds from the start of the ramp.
+
+The ramp lasts 0.1 s by default. It stops loading when the target loses its last path to a clamp. Use `unload_on_first=True` to stop at the first release anywhere. Use `unload_on_split=False` to keep loading through a split or to load a free group. The test force clears after the peak at the latest. The default `follow_s=0.2` adds 0.2 s after the scheduled ramp. Use whole numbers of steps for both durations.
+
+For a custom test, finish building first. Call `bridge.start_collapse()` once. Set the force with `bridge.load(...)` and call `bridge.step()`. A manual force persists until you change it. For a drop, use `fixed=(), bench=True, clearance_mm=20`. Inspect `bridge.failures` for the history and `bridge.halted` for a stop. A fresh ramp needs a fresh world or a restored pre-load checkpoint.
+
+Run `./lab test -q tests/test_collapse.py tests/test_multibrick.py`. Read the [release rules and measured results](phase6_vs_phase7.md) before interpreting a break.

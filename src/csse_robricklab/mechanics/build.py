@@ -16,7 +16,7 @@ def place(world, index, *, observe=None):
     """
     if not world.robot or not 0 < index < len(world.parts):
         raise ValueError("Choose movable stock in a robot assembly")
-    if world.first:
+    if world.halted or world.progressive:
         raise RuntimeError("Restore a pre-overload checkpoint first")
     m, d = world.model, world.data
     attached = next(group for group in world.groups if 0 in group)
