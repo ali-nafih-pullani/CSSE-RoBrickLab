@@ -1,5 +1,7 @@
 """Educational parallel jaws for the UR5e wrist. All lengths in metres."""
 
+from dataclasses import dataclass
+from math import atan2, cos, degrees, radians, sin
 import xml.etree.ElementTree as ET
 
 import mujoco as mj
@@ -67,5 +69,34 @@ def normal_force(model, data, first, second):
     return float(total)
 
 
-def pad_forces(model, data):
-    return tuple(normal_force(model, data, s + "_pad", "piece") for s in SIDES)
+def pad_forces(model, data, piece="piece"):
+    return tuple(normal_force(model, data, s + "_pad", piece) for s in SIDES)
+
+
+@dataclass(frozen=True)
+class Grasp:
+    """Measured position of the brick's pickup site in the finger frame."""
+    x_mm: float
+    y_mm: float
+    z_mm: float
+    yaw_deg: float
+
+    def __post_init__(self):
+        if not np.isfinite((self.x_mm, self.y_mm, self.z_mm, self.yaw_deg)).all():
+            raise ValueError("Grasp measurements must be finite")
+
+    def aim(self, point, yaw):
+        """Return the wrist target for the desired brick point and yaw in radians."""
+        angle = yaw - radians(self.yaw_deg)
+        c, s = cos(angle), sin(angle)
+        offset = np.array([c*self.x_mm - s*self.y_mm, s*self.x_mm + c*self.y_mm, 0.])
+        # Height is controlled independently by the contact stop.
+        return np.asarray(point) - .001*offset, angle
+
+
+def measure_grasp(data, site="pickup"):
+    tool, brick = data.site("tool"), data.site(site)
+    inverse = tool.xmat.reshape(3, 3).T
+    xyz = inverse @ (brick.xpos-tool.xpos)
+    x_axis = inverse @ brick.xmat.reshape(3, 3)[:, 0]
+    return Grasp(*(1000*xyz), degrees(atan2(x_axis[1], x_axis[0])))

@@ -8,6 +8,7 @@ import numpy as np
 
 from .bricks import HEIGHT, STUD, Stack
 from .gripper import add_jaws
+from .joining import CAP
 
 ASSETS = Path(__file__).parent / "assets" / "ur5e"
 PICK = np.array([-.090, .48, HEIGHT / 2])
@@ -31,6 +32,13 @@ def add_brick(world, name, brick, center, *, movable=False):
         ET.SubElement(body, "geom", type="cylinder", size=vec([.0024, STUD / 2]),
                       pos=vec(pos), mass="0", rgba=brick.color, contype="0", conaffinity="0")
     return body
+
+
+def add_stud_contact(body, name, half_size, bit, mask, response_s=.005):
+    """The massless upper box takes contact before the two body faces meet."""
+    ET.SubElement(body, "geom", name=name+"_cap", type="box", mass="0",
+                  pos=vec([0, 0, HEIGHT/2 + CAP/2]), size=vec([*half_size[:2], CAP/2]),
+                  contype=str(bit), conaffinity=str(mask), solref=f"{response_s} 1", rgba="0 0 0 0")
 
 
 def add_pad(wrist):
@@ -105,13 +113,20 @@ def robot_scene(tool="pad", dynamic=False):
 
 
 def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center=BASE, fixed=(),
-                payload_x=None, dynamic=False):
+                payload_x=None, dynamic=False, contact=False):
+    if contact and (payload_x is not None or dynamic):
+        raise ValueError("For contact joining with live strength checks use the multi-brick Assembly")
     root = robot_scene(tool, dynamic)
     world = root.find("worldbody")
     for index, (brick, center) in enumerate(fixed):
         add_brick(world, f"fixed_{index}", brick, center)
     base = add_brick(world, "support", stack.base, support_center)
     piece = add_brick(world, "piece", stack.piece, pickup_center)
+    if contact:
+        base.find("geom").attrib.update(contype="2", conaffinity="7")
+        piece.find("geom").attrib.update(contype="4", conaffinity="7")
+        add_stud_contact(base, "support", stack.base.half_size, 2, 7)
+        ET.SubElement(base, "site", name="seat", pos="0 0 .0048", rgba="0 0 0 0")
     if payload_x is not None:
         # A rigidly attached point mass, initially empty during pickup and seating.
         payload = ET.SubElement(piece, "body", name="payload", pos=vec([payload_x, 0, 0]))
@@ -124,7 +139,7 @@ def build_model(stack=Stack(), *, tool="pad", pickup_center=PICK, support_center
         ET.SubElement(body, "site", name=name, pos=vec(pos), rgba="0 0 0 0")
 
     equality = ET.SubElement(root, "equality")
-    welds = [("snap", "target", "bottom")]
+    welds = [("snap", "seat" if contact else "target", "bottom")]
     if tool == "pad":
         welds.insert(0, ("grip", "tool", "pickup"))
     for name, first, second in welds:

@@ -81,7 +81,11 @@ case "${1:-}" in
             9|09) guide=09_phase6_vs_phase7 ;;
             10) guide=10_progressive_collapse ;;
             11) guide=11_collapse_modes ;;
-            *) echo "Usage: ./lab notebook [0|1|2|3|4|5|6|7|8|9|10|11]" >&2; exit 2 ;;
+            12) guide=12_contact_joining ;;
+            13) guide=13_grasp_offset ;;
+            14) guide=14_jaw_bridge ;;
+            15) guide=15_verify_build ;;
+            *) echo "Usage: ./lab notebook [00–15]" >&2; exit 2 ;;
         esac
         # Existing environments may predate the named kernel.
         if [[ ! -f .venv/share/jupyter/kernels/csse-robricklab/kernel.json ]]; then

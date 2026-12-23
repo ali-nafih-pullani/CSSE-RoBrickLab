@@ -68,6 +68,8 @@ Open the local link printed in the terminal. Select **CSSE RoBrickLab (.venv)**.
 
 Continue with notebooks 01–05 in the JupyterLab file browser. Stop the server with **Ctrl+C** in the terminal and confirm if prompted.
 
+For [contact and gripping experiments](calibration/contact_builds/README.md), lessons 12–13 work after setup. Run `./lab solver` and restart the kernel for lessons 14–15.
+
 For notebooks 06–11, [build the solver](calibration/overhang/README.md#repeat-the-experiment) with `./lab solver` first. Rebuild once after updating to Phase 7.1. Restart your kernel. Use `./lab notebook 07` for two bricks or `./lab notebook 08` for the [live bridge experiment](notebooks/08_dynamic_bridge.ipynb). Run `./lab notebook 09` to compare Phases 6 and 7. Try `./lab notebook 10` for [progressive collapse](notebooks/10_progressive_collapse.ipynb) and `./lab notebook 11` for the [optional BrickSim preset](notebooks/11_collapse_modes.ipynb).
 
 ## 6. Start a later session

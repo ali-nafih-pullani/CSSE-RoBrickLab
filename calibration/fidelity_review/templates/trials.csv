@@ -1,0 +1,1 @@
+trial,split,source,date,operator,setup_id,part_ids,wear_cycles,build,fixture,task,command_file,planned_joints,actual_joints,pick_ok,transfer_ok,seated_after_retreat,proof_ok,first_failure_pair,final_groups,slip_mm,peak_press_N,break_N,arm_mm,sag_mm,elapsed_s,outcome,trace_file,video_file,notes

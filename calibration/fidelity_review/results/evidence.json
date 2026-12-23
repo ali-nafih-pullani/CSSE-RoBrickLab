@@ -1,0 +1,74 @@
+{
+  "robricklab": "b9e54274e3ee67317170491ade726e45eeea6b7b",
+  "bricksim": "f8521493083f5d17942f0acff7d33564ded8b846",
+  "same_class": true,
+  "class_sha256": "37429d45dce44bb01d18db7000fa5e47f3c9512301380d7986e27ddb7d81ca66",
+  "lines": 1203,
+  "catalog": {
+    "archive_sha256": "27c48dec241dc682480e08e34426b0ad7dab20e5077639b5729e7ee63d465b89",
+    "entries": 3358,
+    "fields": [
+      "all_connected_no_plate",
+      "all_connected_with_plate",
+      "caption",
+      "json_fname",
+      "max_stability_score_with_plate",
+      "num_bricks",
+      "stability_fname",
+      "stable_with_plate"
+    ],
+    "gt_stable": 0,
+    "up_to_50": 373
+  },
+  "prior_runs": {
+    "test_counts": {
+      "tests": 20,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0
+    },
+    "expected_pairs": [
+      [
+        1,
+        2
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "matches": [
+      true,
+      true,
+      true,
+      false
+    ],
+    "joints_sha256": "c771e928a4813a0886fff331dccd4b05dccb01658a5ee1962815a3006ebfe70c",
+    "console_named_lines": [
+      [
+        934,
+        "Timeout reached: pos_err=0.0008, ang_err=0.0786, max_vel=0.4841"
+      ],
+      [
+        1055,
+        "Timeout reached: pos_err=0.0009, ang_err=0.0071, max_vel=0.0318"
+      ],
+      [
+        1109,
+        "Timeout reached: pos_err=0.0627, ang_err=0.1950, max_vel=2.0056"
+      ],
+      [
+        1119,
+        "Final matching joints 3/4"
+      ]
+    ]
+  }
+}

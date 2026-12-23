@@ -1,0 +1,16 @@
+case,shape,angle_deg,step_ms,end_ms,status,releases,groups,errors
+default,bench,0,0.5,173.5,stopped,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29,"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29) unbalanced load"
+default + moment correction,bench,0,0.5,400.0,complete,182.0000 ms 14-24 | 182.5000 ms 15-24,0 2 3 4 9 10 11 12 13 20 21 22 23 24 | 1 5 6 7 8 14 15 16 17 18 19 25 26 27 28 29,
+preset without correction,bench,0,0.5,173.0,stopped,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29,"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29) unbalanced load"
+preset without wait,bench,0,0.5,400.0,complete,178.5000 ms 14-24 15-24,0 2 3 4 9 10 11 12 13 20 21 22 23 24 | 1 5 6 7 8 14 15 16 17 18 19 25 26 27 28 29,
+preset at constructor step,bench,0,2.0,400.0,complete,180.0000 ms 14-24 15-24,0 2 3 4 9 10 11 12 13 20 21 22 23 24 | 1 5 6 7 8 14 15 16 17 18 19 25 26 27 28 29,
+default,guitar,-90,0.5,179.0,stopped,171.5000 ms 8-9,0 1 2 3 4 5 6 7 8 | 9 10 11 12 13 14 15 16 17 18,"(9, 10, 11, 12, 13, 14, 15, 16, 17, 18) unbalanced load"
+default + moment correction,guitar,-90,0.5,400.0,complete,171.5000 ms 8-9,0 1 2 3 4 5 6 7 8 | 9 10 11 12 13 14 15 16 17 18,
+preset without correction,guitar,-90,0.5,179.0,stopped,171.5000 ms 8-9,0 1 2 3 4 5 6 7 8 | 9 10 11 12 13 14 15 16 17 18,"(9, 10, 11, 12, 13, 14, 15, 16, 17, 18) unbalanced load"
+preset without wait,guitar,-90,0.5,400.0,complete,171.5000 ms 8-9,0 1 2 3 4 5 6 7 8 | 9 10 11 12 13 14 15 16 17 18,
+preset at constructor step,guitar,-90,2.0,400.0,complete,172.0000 ms 8-9,0 1 2 3 4 5 6 7 8 | 9 10 11 12 13 14 15 16 17 18,
+default,bookshelf,0,0.5,173.0,stopped,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25) unbalanced load"
+default + moment correction,bookshelf,0,0.5,400.0,complete,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,
+preset without correction,bookshelf,0,0.5,173.5,stopped,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25) unbalanced load"
+preset without wait,bookshelf,0,0.5,400.0,complete,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,
+preset at constructor step,bookshelf,0,2.0,400.0,complete,,0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25,

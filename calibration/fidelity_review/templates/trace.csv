@@ -1,0 +1,1 @@
+trial,t_s,event,body_id,reference_frame,x_mm,y_mm,z_mm,qw,qx,qy,qz,jaw_command_mm,opening_mm,left_N,right_N,fx_N,fy_N,fz_N,tx_Nmm,ty_Nmm,tz_Nmm,seat_gap_mm,press_N,depth_mm,contact_pair,observed_joints,quality

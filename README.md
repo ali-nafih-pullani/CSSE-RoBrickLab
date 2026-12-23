@@ -1,6 +1,6 @@
 # CSSE RoBrickLab
 
-CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Eleven notebooks cover motion, gripping, contact forces, bridge building and progressive collapse.
+CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Sixteen notebooks cover motion, gripping, contact forces, bridge building and progressive collapse.
 
 <p align="center">
   <a href="visualization/README.md">
@@ -9,6 +9,10 @@ CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Eleven notebooks cover mot
 </p>
 
 **[Run the interactive bridge demo](visualization/README.md)** with `./lab bridge` after setup. Press **Space** to play.
+
+**[Build with the two fingers](calibration/contact_builds/README.md)** in lessons 12–15. Try `./lab demo --mode contact --tool jaws --pick-mm 4 --correct-grasp` for one measured press. Earlier lessons keep their original settings.
+
+**[How close is this to BrickSim and real bricks?](calibration/fidelity_review/README.md)** See the illustrated experiments, [improvements for jaw builds](calibration/fidelity_review/plan.md) and [physical calibration guide](calibration/fidelity_review/lab.md).
 
 [GitHub](https://github.com/ali-nafih-pullani/CSSE-RoBrickLab) · [Installation from scratch](README_INSTALL.md) · [Notebooks](#notebooks) · [Repository layout](#repository-layout) · [Viewer](#viewer)
 
@@ -63,8 +67,12 @@ Start with 00. Select **CSSE RoBrickLab (.venv)** and run cells in order with **
 | `./lab notebook 09` | [09 · Phase 6 vs Phase 7](notebooks/09_phase6_vs_phase7.ipynb) | Run two simulations side by side and replay each break |
 | `./lab notebook 10` | [10 · Progressive collapse](notebooks/10_progressive_collapse.ipynb) | Try two to ten bricks and tell tipping, damage and splitting apart |
 | `./lab notebook 11` | [11 · Choose a collapse mode](notebooks/11_collapse_modes.ipynb) | Compare Phase 7 and the optional BrickSim preset live. Change the wait and replay each break |
+| `./lab notebook 12` | [12 · Did the studs meet?](notebooks/12_contact_joining.ipynb) | Compare hovering, pressing and landing one stud off |
+| `./lab notebook 13` | [13 · Where is the brick?](notebooks/13_grasp_offset.ipynb) | Measure the pickup error and adjust the hand |
+| `./lab notebook 14` | [14 · Build a bridge with jaws](notebooks/14_jaw_bridge.ipynb) | Place both piers and a beam in one scene. Test two loads |
+| `./lab notebook 15` | [15 · Check the actual studs](notebooks/15_verify_build.ipynb) | Spot a wrong connection, lift the brick again and retry |
 
-Notebooks 06–11 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once after updating to Phase 7.1. Restart any open kernel.
+Notebooks 06–11 and 14–15 use the [optional BrickSim solver](calibration/overhang/README.md#repeat-the-experiment). Run `./lab solver` once after updating to Phase 7.1. Restart any open kernel.
 
 ### Saving notebooks
 
@@ -81,7 +89,7 @@ In VS Code, open the repository folder. Choose **Select Kernel → Python Enviro
 ```text
 CSSE RoBrickLab/
 ├── lab                       Setup and launch commands
-├── notebooks/                Lessons 00–11
+├── notebooks/                Lessons 00–15
 ├── src/csse_robricklab/      Simulation, assembly and viewer
 │   └── assets/ur5e/          Robot model and meshes
 ├── calibration/              Standalone brick experiments and reference results
@@ -196,6 +204,6 @@ Read [how to run Phase 7](calibration/mujoco.md#progressive-collapse), [what cha
 ./lab demo --tool jaws --gif outputs/parallel_jaws.gif
 ```
 
-The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–11 if the optional solver is missing.
+The notebook runner uses a fresh kernel for each lesson and leaves the files unchanged. It skips 06–11 and 14–15 if the optional solver is missing. To run just the new lessons, use `./lab python tests/run_notebook.py 12 13 14 15`.
 
 The [MuJoCo Menagerie UR5e](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/universal_robots_ur5e) model and meshes retain their [original licence](src/csse_robricklab/assets/ur5e/LICENSE).

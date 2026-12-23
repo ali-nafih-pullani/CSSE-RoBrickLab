@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-labelledby="title description" width="760" height="318" viewBox="0 0 760 318">
+<title id="title">Same number of studs, different joint</title>
+<desc id="description">Top view. The intended pier covers columns 1 and 2. A shift to columns 2 and 3 still gives eight stud connections.</desc>
+<defs>
+<g id="blue"><circle cy="1.5" r="7" fill="#164271"/><circle r="7" fill="#4a88c4"/></g>
+<g id="red"><circle cy="1.5" r="7" fill="#86251d"/><circle r="7" fill="#f47b60"/></g>
+<g id="blueRow"><use x="13" xlink:href="#blue"/><use x="39" xlink:href="#blue"/><use x="65" xlink:href="#blue"/><use x="91" xlink:href="#blue"/><use x="117" xlink:href="#blue"/><use x="143" xlink:href="#blue"/><use x="169" xlink:href="#blue"/><use x="195" xlink:href="#blue"/><use x="221" xlink:href="#blue"/><use x="247" xlink:href="#blue"/><use x="273" xlink:href="#blue"/><use x="299" xlink:href="#blue"/></g>
+<g id="redRow"><use x="13" xlink:href="#red"/><use x="39" xlink:href="#red"/></g></defs>
+<rect width="760" height="318" rx="14" fill="#f3f7fa"/>
+<g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#132e47" text-anchor="middle">
+<g transform="translate(34 0)">
+<text x="156" y="32" font-weight="bold">Plan · 8 studs</text>
+<rect y="76" width="312" height="156" fill="#20578e" rx="5"/>
+<text x="13" y="64" font-size="14">0</text><text x="39" y="64" font-size="14">1</text><text x="65" y="64" font-size="14">2</text><text x="91" y="64" font-size="14">3</text><text x="117" y="64" font-size="14">4</text><text x="143" y="64" font-size="14">5</text><text x="169" y="64" font-size="14">6</text><text x="195" y="64" font-size="14">7</text><text x="221" y="64" font-size="14">8</text><text x="247" y="64" font-size="14">9</text><text x="273" y="64" font-size="14">10</text><text x="299" y="64" font-size="14">11</text>
+<use xlink:href="#blueRow" y="89"/><use xlink:href="#blueRow" y="115"/><use xlink:href="#blueRow" y="141"/><use xlink:href="#blueRow" y="167"/><use xlink:href="#blueRow" y="193"/><use xlink:href="#blueRow" y="219"/>
+<g transform="translate(26 102)">
+<rect width="52" height="104" fill="#b7362b" rx="4"/>
+<use xlink:href="#redRow" y="13"/><use xlink:href="#redRow" y="39"/><use xlink:href="#redRow" y="65"/><use xlink:href="#redRow" y="91"/>
+<circle cx="13" cy="91" r="9" stroke="#ffed87" stroke-width="3" fill="none"/>
+</g>
+<text x="156" y="262">First hole over column 1</text>
+</g><g transform="translate(414 0)">
+<text x="156" y="32" font-weight="bold">8 mm right · 8 studs</text>
+<rect y="76" width="312" height="156" fill="#20578e" rx="5"/>
+<text x="13" y="64" font-size="14">0</text><text x="39" y="64" font-size="14">1</text><text x="65" y="64" font-size="14">2</text><text x="91" y="64" font-size="14">3</text><text x="117" y="64" font-size="14">4</text><text x="143" y="64" font-size="14">5</text><text x="169" y="64" font-size="14">6</text><text x="195" y="64" font-size="14">7</text><text x="221" y="64" font-size="14">8</text><text x="247" y="64" font-size="14">9</text><text x="273" y="64" font-size="14">10</text><text x="299" y="64" font-size="14">11</text>
+<use xlink:href="#blueRow" y="89"/><use xlink:href="#blueRow" y="115"/><use xlink:href="#blueRow" y="141"/><use xlink:href="#blueRow" y="167"/><use xlink:href="#blueRow" y="193"/><use xlink:href="#blueRow" y="219"/>
+<g transform="translate(52 102)">
+<rect width="52" height="104" fill="#b7362b" rx="4"/>
+<use xlink:href="#redRow" y="13"/><use xlink:href="#redRow" y="39"/><use xlink:href="#redRow" y="65"/><use xlink:href="#redRow" y="91"/>
+<circle cx="13" cy="91" r="9" stroke="#ffed87" stroke-width="3" fill="none"/>
+</g>
+<text x="156" y="262">First hole over column 2</text>
+</g><text x="380" y="299" font-size="15">The yellow ring follows the same corner of the red pier.</text>
+</g>
+</svg>

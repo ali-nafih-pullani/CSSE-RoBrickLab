@@ -1,5 +1,9 @@
 # RoBrickLab verification through Phase 6
 
+For the newer contact detector, grip correction, shared jaw scene and recovery tests, see the [contact build checks](contact_builds/checks.md).
+
+**22 December 2026 update.** A [later Linux run](fidelity_review/reproduce.md) at `b9e5427` passed all 162 tests on the pinned MuJoCo 3.4.0. The compatibility issues below describe the earlier setup.
+
 Review completed 2026-12-20 · Working tree at HEAD `c7e0f856` · [Physical checks](README.md#3-check-a-prediction-with-fresh-bricks)
 
 **Later update.** This report records the original Phase 6 behaviour. [Phase 7](phase6_vs_phase7.md) adds progressive release and fixes the bench height issue below. The earlier test counts refer to the original review.

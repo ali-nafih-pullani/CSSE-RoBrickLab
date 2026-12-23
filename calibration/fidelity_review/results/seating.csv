@@ -1,0 +1,9 @@
+path,requested_gap_mm,actual_gap_mm,support_N,joined,outcome
+pad,0.0,-0.005340279,0.019659924,True,assembled
+manual BRICKSIM,0.0,0.0,0.0,True,accepted
+pad,0.2,0.169072165,0.0,True,assembled
+manual BRICKSIM,0.2,0.2,0.0,True,accepted
+pad,0.34,0.309071267,0.0,True,assembled
+manual BRICKSIM,0.34,0.34,0.0,True,accepted
+pad,0.36,0.329071139,0.0,True,assembled
+manual BRICKSIM,0.36,0.36,0.0,False,Bricks 0 and 1 are not aligned

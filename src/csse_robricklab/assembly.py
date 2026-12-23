@@ -7,6 +7,7 @@ import mujoco as mj
 import numpy as np
 
 from .bricks import HEIGHT, STUD, Stack
+from .joining import JoinRule, PairPress, Press
 from .robot import move
 from .scene import BASE, PICK, build_model, reset
 
@@ -48,6 +49,7 @@ class Result:
     placement: Error | None
     final: Error
     stability: "Stability | None" = None
+    press: Press | None = None
 
 
 def finish_placement(trial, outcome, mark, observe):
@@ -82,13 +84,14 @@ def dynamic_weld(model, overhang):
 
 class Experiment:
     def __init__(self, stack=Stack(), *, pickup_center=PICK, support_center=BASE, fixed=(),
-                 overhang=None, dynamic=False):
+                 overhang=None, dynamic=False, contact=False, rule=JoinRule()):
         self.stack = stack
         self.overhang = overhang
         payload_x = overhang.payload_x(stack, fixed) if overhang else None
         self.model = build_model(stack, pickup_center=pickup_center,
                                  support_center=support_center, fixed=fixed, payload_x=payload_x,
-                                 dynamic=dynamic)
+                                 dynamic=dynamic, contact=contact)
+        self.press = PairPress(self.model, stack, rule) if contact else None
         self.weld = dynamic_weld(self.model, overhang) if dynamic else None
         self.data = mj.MjData(self.model)
         reset(self.model, self.data)
@@ -97,6 +100,8 @@ class Experiment:
         """Start fresh. observe samples motion, checkpoint captures named stages."""
         model = self.model
         d = self.data
+        if self.press:
+            self.press.reset(model)
         reset(model, d)
         if self.weld is not None:
             self.weld.reset()
@@ -129,17 +134,16 @@ class Experiment:
         ]
         go(place + lift, 1., yaw)
         mark("transfer")
-        go(place, .8, yaw)
+        move(model, d, place, .8, yaw, observe, weld=self.weld, press=self.press)
         error = measure(d, "bottom", "target")
         d.eq_active[grip] = False
-        d.eq_active[snap] = self.stack.overlap > 0 and error.fits()
+        if self.press:
+            outcome = self.press.commit(model, d)
+        else:
+            d.eq_active[snap] = self.stack.overlap > 0 and error.fits()
+            outcome = "assembled" if d.eq_active[snap] else (
+                "missed snap" if self.stack.overlap else "no overlap")
         mark("release")
         go(place + lift, .7, yaw)
-        if not self.stack.overlap:
-            outcome = "no overlap"
-        elif not d.eq_active[snap]:
-            outcome = "missed snap"
-        else:
-            outcome = "assembled"
         outcome, final, stability = finish_placement(self, outcome, mark, observe)
-        return Result(outcome, pickup, error, final, stability)
+        return Result(outcome, pickup, error, final, stability, self.press.sample if self.press else None)

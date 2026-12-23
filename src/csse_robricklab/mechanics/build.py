@@ -1,4 +1,4 @@
-"""Suction placement into one persistent Phase 6 world."""
+"""Placement into one persistent world, with the original suction lesson as default."""
 
 import mujoco as mj
 import numpy as np
@@ -8,7 +8,7 @@ from ..bricks import HEIGHT, STUD
 from ..robot import targets
 
 
-def place(world, index, *, observe=None):
+def place(world, index, *, observe=None, strategy=None, sensor=None, record=None, limits=None):
     """Pick a loose brick and seat it on every planned support already in place.
 
     An observer may record checkpoints. Returning an overload stops the entire
@@ -16,6 +16,11 @@ def place(world, index, *, observe=None):
     """
     if not world.robot or not 0 < index < len(world.parts):
         raise ValueError("Choose movable stock in a robot assembly")
+    if world.contact:
+        from .manipulation import place_by_contact
+        return place_by_contact(world, index, strategy, sensor, observe, record, limits)
+    if any(v is not None for v in (strategy, sensor, record, limits)):
+        raise ValueError("Use contact=True or tool='jaws' for measured placement")
     if world.halted or world.progressive:
         raise RuntimeError("Restore a pre-overload checkpoint first")
     m, d = world.model, world.data

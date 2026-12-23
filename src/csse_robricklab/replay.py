@@ -13,6 +13,9 @@ class Replay:
     """Record a trial once. Rebuild derived contacts in a separate display state."""
 
     def __init__(self, trial, strategy, *, return_home=False):
+        self._press = getattr(trial, "press", None)
+        if self._press:
+            self._press.reset(trial.model)
         self.model = copy(trial.model)
         self.data = mj.MjData(self.model)
         self.times = []
@@ -26,7 +29,14 @@ class Replay:
             mj.mj_getState(model, data, state, mj.mjtState.mjSTATE_INTEGRATION)
             # Jaw limits and the added point mass belong to MjModel, not MjData.
             mass = model.body_mass[payload] if payload >= 0 else None
-            item = (state, model.actuator_forcerange.copy(), mass)
+            # The measured seat and the internal collision filters can change mid-trial.
+            seat = None
+            if self._press:
+                marker = model.site("seat")
+                seat = (marker.pos.copy(), marker.quat.copy(),
+                        model.geom_conaffinity[self._press.geoms].copy(),
+                        model.body_conaffinity[self._press.monitor.bodies].copy())
+            item = (state, model.actuator_forcerange.copy(), mass, seat)
             if self.times and data.time == self.times[-1]:
                 self._states[-1] = item
             else:
@@ -57,7 +67,12 @@ class Replay:
         if not 0 <= frame < len(self.times):
             raise IndexError(frame)
         self.index = frame
-        state, limits, mass = self._states[frame]
+        state, limits, mass, seat = self._states[frame]
+        if seat is not None:
+            marker = self.model.site("seat")
+            marker.pos[:], marker.quat[:] = seat[:2]
+            self.model.geom_conaffinity[self._press.geoms] = seat[2]
+            self.model.body_conaffinity[self._press.monitor.bodies] = seat[3]
         if mass is not None:
             set_payload_mass(self.model, mass)
         self.model.actuator_forcerange[:] = limits

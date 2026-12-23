@@ -1,0 +1,167 @@
+{
+  "model": {
+    "mujoco": "3.4.0",
+    "source": {
+      "commit": "b9e54274e3ee67317170491ade726e45eeea6b7b",
+      "local_edits": true
+    },
+    "reference": "BrickSim f852149",
+    "config": {
+      "rule": "minimum_cut",
+      "cooldown_s": 0.05,
+      "correct_moments": true,
+      "profile": "BrickSim"
+    },
+    "progressive": false,
+    "tool": "jaws",
+    "robot": true,
+    "timestep_s": 0.001,
+    "gravity": [
+      0.0,
+      0.0,
+      -9.81
+    ],
+    "pitch_m": 0.008,
+    "layer_m": 0.0096,
+    "visible_stud_m": 0.0018,
+    "contact_m": 0.0017,
+    "inset_m": 0.0,
+    "stud_friction": 0.2,
+    "preload_n": 3.5,
+    "join_rule": {
+      "force_n": 1.0,
+      "lateral_mm": 2.0,
+      "tilt_deg": 5.0,
+      "yaw_deg": 5.0,
+      "distance_mm": 1.0,
+      "penetration_mm": 5.0
+    },
+    "cap_response": [
+      0.005,
+      1.0
+    ],
+    "pad_friction": [
+      1.2,
+      0.001,
+      0.0001
+    ],
+    "parts": [
+      {
+        "id": 0,
+        "goal": {
+          "brick": {
+            "columns": 12,
+            "rows": 6,
+            "color": ".08 .36 .8 1"
+          },
+          "column": 0,
+          "row": 0,
+          "level": 0
+        },
+        "fixed": true,
+        "size_m": [
+          0.096,
+          0.048,
+          0.0096
+        ],
+        "mass_kg": 0.015213499999999998,
+        "center_of_mass_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "inertia_kg_m2": [
+          3.0378316799999997e-06,
+          1.1800807679999998e-05,
+          1.4604959999999999e-05
+        ],
+        "inertia_quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "friction": [
+          1.0,
+          0.005,
+          0.0001
+        ],
+        "response": [
+          0.005,
+          1.0
+        ]
+      },
+      {
+        "id": 1,
+        "goal": {
+          "brick": {
+            "columns": 2,
+            "rows": 4,
+            "color": ".9 .16 .08 1"
+          },
+          "column": 1,
+          "row": 1,
+          "level": 1
+        },
+        "fixed": false,
+        "size_m": [
+          0.016,
+          0.032,
+          0.0096
+        ],
+        "mass_kg": 0.00216,
+        "center_of_mass_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "inertia_kg_m2": [
+          2.009088e-07,
+          6.266879999999999e-08,
+          2.3039999999999997e-07
+        ],
+        "inertia_quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "friction": [
+          1.0,
+          0.005,
+          0.0001
+        ],
+        "response": [
+          0.005,
+          1.0
+        ]
+      }
+    ]
+  },
+  "strategy": {
+    "grip_n": 1.0,
+    "press_mm": 0.2,
+    "place_mm": 0.0,
+    "yaw_deg": 0.0,
+    "pick_mm": 0.0,
+    "pick_y_mm": 0.0,
+    "correct": true
+  },
+  "limits": {
+    "press_n": 2.0,
+    "slide_mm": 2.0,
+    "press_s": 0.4,
+    "observe_s": 0.1,
+    "travel_mm": 1.0
+  },
+  "seed": null,
+  "sensor": "exact",
+  "index": 1,
+  "varied_columns": [
+    "grip_n",
+    "offset_mm",
+    "travel_mm",
+    "cap_time_s",
+    "press_s"
+  ]
+}

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-labelledby="title description" width="760" height="318" viewBox="0 0 760 318">
+<title id="title">Measuring a pickup error</title>
+<desc id="description">Top view. Fingers carry the red brick four millimetres left of their center. Moving the fingers to the right aligns the brick with the target.</desc>
+<defs>
+<g id="stud"><circle cy="2" r="18" fill="#87261e"/><circle r="18" fill="#ec6851"/></g>
+<g id="studRow"><use x="32" xlink:href="#stud"/><use x="96" xlink:href="#stud"/><use x="160" xlink:href="#stud"/><use x="224" xlink:href="#stud"/></g>
+<g id="jaw"><rect x="-48" width="96" height="25" rx="4" fill="#344b60"/><rect x="-48" y="19" width="96" height="7" fill="#182838"/><path d="M-5 5H5L0 14Z" fill="#f9edc9"/></g></defs>
+<rect width="760" height="318" rx="14" fill="#f3f7fa"/>
+<g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#132e47" text-anchor="middle">
+<g transform="translate(190 0)">
+<text y="32" font-weight="bold">Aim the hand at the goal</text>
+<g transform="translate(-32 152)">
+<rect x="-128" y="-64" width="256" height="128" rx="5" fill="#b73a2f"/>
+<use x="-128" y="-32" xlink:href="#studRow"/><use x="-128" y="32" xlink:href="#studRow"/>
+</g>
+<rect x="-128" y="88" width="256" height="128" rx="4" fill="none" stroke="#1b518e" stroke-width="4" stroke-dasharray="8 5"/>
+<g transform="translate(0 0)">
+<use xlink:href="#jaw" y="60"/><use xlink:href="#jaw" transform="translate(0 244) scale(1 -1)"/>
+</g>
+<text y="273" font-weight="bold" fill="#a53224">3.973 mm off</text>
+</g><g transform="translate(570 0)">
+<text y="32" font-weight="bold">Move the hand 4 mm right</text>
+<g transform="translate(0 152)">
+<rect x="-128" y="-64" width="256" height="128" rx="5" fill="#b73a2f"/>
+<use x="-128" y="-32" xlink:href="#studRow"/><use x="-128" y="32" xlink:href="#studRow"/>
+</g>
+<rect x="-128" y="88" width="256" height="128" rx="4" fill="none" stroke="#1b518e" stroke-width="4" stroke-dasharray="8 5"/>
+<g transform="translate(32 0)">
+<use xlink:href="#jaw" y="60"/><use xlink:href="#jaw" transform="translate(0 244) scale(1 -1)"/>
+</g>
+<text y="273" font-weight="bold" fill="#007565">0.034 mm off</text>
+</g><text x="380" y="301" font-size="15">Dark bars are the fingers. The dashed line marks the goal.</text>
+</g>
+</svg>

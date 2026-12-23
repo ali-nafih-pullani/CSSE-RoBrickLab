@@ -1,7 +1,7 @@
 """One MuJoCo world. Inspect the first overload or follow successive releases."""
 
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, product
 import xml.etree.ElementTree as ET
 
 import mujoco as mj
@@ -9,9 +9,12 @@ import numpy as np
 
 from ..bricks import HEIGHT, PITCH, STUD
 from ..layouts import pickup_layout
-from ..scene import BASE, HOME, add_brick, robot_scene, vec
+from ..joining import ContactMonitor, JoinRule, rotation
+from ..scene import BASE, HOME, add_brick, add_stud_contact, robot_scene, vec
+from . import seating
 from .components import Component, Sample, centers, evaluate, groups, interfaces
 from .failure import PHASE7, CollapseConfig, Failure, RampLoad, select_releases
+from .verification import verify
 
 
 @dataclass(frozen=True)
@@ -31,11 +34,18 @@ class Checkpoint:
     failures: tuple[Failure, ...]
     schedule: RampLoad | None
     group_since: tuple
+    layout: tuple
+    joins: tuple
+    presses: tuple
+    blocked: frozenset
+    finger_limits: tuple
+    attempted: frozenset
+    paused: bool
 
 
-def _model(parts, fixed, position, design, timestep, robot, bench, mass, inset):
+def _model(parts, fixed, position, design, timestep, robot, bench, mass, inset, tool, contact, cap_time_s):
     if robot:
-        root = robot_scene(dynamic=True)
+        root = robot_scene(tool, dynamic=True)
         world = root.find("worldbody")
     else:
         root = ET.Element("mujoco")
@@ -51,11 +61,15 @@ def _model(parts, fixed, position, design, timestep, robot, bench, mass, inset):
         size = (part.brick.columns*PITCH/2-inset, part.brick.rows*PITCH/2-inset, HEIGHT/2)
         body.find("geom").attrib.update(contype=str(2 << i), conaffinity=str((2 << len(parts))-1),
                                         mass=str(mass[i]), size=vec(size))
+        if contact:
+            # A one-way mask lets a released top ignore its old partner alone.
+            add_stud_contact(body, f"brick{i}", size, 0, (2 << len(parts))-1, cap_time_s)
         if robot and i not in fixed:
             ET.SubElement(body, "site", name=f"top{i}", pos=vec([0, 0, HEIGHT/2 + STUD]),
                           rgba="0 0 0 0")
-            ET.SubElement(eq, "weld", name=f"grip{i}", site1="tool", site2=f"top{i}",
-                          active="false", solref=".005 1")
+            if tool == "pad":
+                ET.SubElement(eq, "weld", name=f"grip{i}", site1="tool", site2=f"top{i}",
+                              active="false", solref=".005 1")
     # Explicit design offsets keep the stock locations out of the weld targets.
     for i, j in combinations(range(len(parts)), 2):
         if i in fixed and j in fixed:
@@ -71,13 +85,21 @@ class Assembly:
 
     Omit engaged to seat all overlaps. Pass engaged=() for loose parts.
     With robot=True the base is fixed and stock begins on the right.
+    tool="jaws" enables contact joining. contact=True also works with a pad or no robot.
     """
 
-    def __init__(self, parts, *, fixed=(0,), engaged=None, timestep=.002, robot=False,
-                 bench=False, friction=.2, preload_n=3.5, clearance_mm=0., config=PHASE7):
+    def __init__(self, parts, *, fixed=(0,), engaged=None, timestep=None, robot=False,
+                 bench=False, friction=.2, preload_n=3.5, clearance_mm=0., config=PHASE7,
+                 tool="pad", contact=False, rule=JoinRule(), cap_time_s=.005):
         if not isinstance(config, CollapseConfig):
             raise TypeError("Pass PHASE7, BRICKSIM or a CollapseConfig")
         self._config = config
+        if tool not in ("pad", "jaws") or (tool == "jaws" and not robot):
+            raise ValueError('Choose tool="pad" or use robot=True with tool="jaws"')
+        self.tool = tool
+        self.contact = contact or tool == "jaws"
+        if timestep is None:
+            timestep = .001 if self.contact else .002
         self.parts = tuple(parts)
         n = len(self.parts)
         if not 1 <= n <= 30:
@@ -87,8 +109,20 @@ class Assembly:
             raise ValueError("Invalid fixture. Robot builds need one fixed base at index 0")
         if not 0 < timestep <= .002:
             raise ValueError("Use a positive step of at most 2 ms")
+        if self.contact and (not np.isfinite(cap_time_s) or cap_time_s < 2*timestep):
+            raise ValueError("Choose a cap response time of at least two simulation steps")
         self.robot = robot
+        self.attempted = frozenset({0} if robot else range(n))
+        self.paused = False
         self.possible = interfaces(self.parts)
+        if engaged is not None:
+            engaged = frozenset(engaged)
+            if not engaged.issubset(self.possible):
+                raise ValueError("Each connection needs overlapping studs on adjacent levels")
+        self.layout = seating.design(self.parts)
+        self.planned = {e: seating.joint(self.parts, self.layout, *e) for e in self.possible}
+        self.joins = self.presses = ()
+        self._blocked = frozenset()
         self.design = centers(self.parts)
         self.design += BASE - self.design[0]
         if not np.isfinite(clearance_mm) or clearance_mm < 0 or (clearance_mm and self.fixed):
@@ -113,14 +147,21 @@ class Assembly:
             engaged = ()
             for i, (_, center) in enumerate(pickup_layout(self.parts), 1):
                 position[i] = center
+        elif self.contact and engaged is not None:
+            # Loose layers start resting on the caps, never buried in them.
+            position[:, 2] += seating.initial_clearance(n, groups(n, engaged), self.possible, self.fixed)
         self.model = m = _model(self.parts, self.fixed, position, self.design, timestep, robot,
-                                bench, self.mass, inset)
+                                bench, self.mass, inset, tool, self.contact, cap_time_s)
         self.data = d = mj.MjData(m)
         if robot:
             d.qpos[:6] = HOME
             d.ctrl[:6] = HOME
         self._body = np.array([m.body(f"brick{i}").id for i in range(n)])
         self._geom = np.array([m.geom(f"brick{i}").id for i in range(n)])
+        if self.contact:
+            self._caps = np.array([m.geom(f"brick{i}_cap").id for i in range(n)])
+            self.monitor = ContactMonitor(m, [p.brick for p in self.parts],
+                                          [f"brick{i}" for i in range(n)], rule)
         self._moving = np.array([i for i in range(n) if i not in self.fixed], dtype=int)
         self._dof = m.body_dofadr[self._body[self._moving], None] + np.arange(6)
         self._links = {(i, j): m.equality(f"link{i}_{j}").id
@@ -146,9 +187,10 @@ class Assembly:
     def config(self):
         return self._config
 
-    def _configure(self, engaged):
+    def _configure(self, engaged, layout=None):
         """Prepare and validate the entire graph before changing any active constraint."""
-        if not engaged.issubset(self.possible):
+        layout = self.layout if layout is None else layout
+        if not self.contact and not engaged.issubset(self.possible):
             raise ValueError("Each connection needs overlapping studs on adjacent levels")
         groups_now = tuple(groups(len(self.parts), engaged))
         components, welds = [], []
@@ -162,11 +204,17 @@ class Assembly:
             if len(anchors) > 1:
                 raise ValueError("At most one clamp per connected group")
             grips = tuple(sorted(e for e in engaged if e[0] in ids))
-            key = ids, grips
+            key = ids, grips, tuple(layout[i] for i in ids)
             if key not in self._cache:
-                faces = tuple(e for e in self.possible if e not in engaged
-                              and e[0] in ids and e[1] in ids)
-                self._cache[key] = Component(self.parts, self.mass, ids, grips, faces,
+                if self.contact:
+                    parts = seating.component_parts(self.parts, layout, ids)
+                    faces = tuple((ids[i], ids[j]) for i,j in interfaces([parts[k] for k in ids])
+                                  if (ids[i], ids[j]) not in engaged)
+                else:
+                    parts = self.parts
+                    faces = tuple(e for e in self.possible if e not in engaged
+                                  and e[0] in ids and e[1] in ids)
+                self._cache[key] = Component(parts, self.mass, ids, grips, faces,
                                              next(iter(anchors), None), *self._settings)
             group = self._cache[key]
             components.append(group)
@@ -176,12 +224,64 @@ class Assembly:
         # starts a new wait only for the groups whose connections changed.
         self._group_since = {g: self._group_since.get(g, self.data.time) for g in components}
         self.engaged, self.groups = engaged, groups_now
+        self.layout = layout
         self.components, self.welds = tuple(components), tuple(welds)
         self.model.geom_conaffinity[self._geom] = masks
         self.model.body_conaffinity[self._body] = masks
+        if self.contact:
+            self._mask_caps()
         self.data.eq_active[self._artificial] = False
         for edge in welds:
+            if self.contact:
+                self.model.eq_data[self._links[edge], 3:10] = seating.link_pose(self.parts, layout, *edge)
             self.data.eq_active[self._links[edge]] = True
+
+    @property
+    def joints(self):
+        """Observed connections, including actual stud pairs and quarter turns."""
+        return {e: seating.joint(self.parts, self.layout, *e) for e in sorted(self.engaged)}
+
+    def verify(self, ids=None):
+        """Check the whole plan, or use verify(world.attempted) during a build."""
+        return verify(self, ids)
+
+    def _mask_caps(self):
+        masks = self.model.geom_conaffinity
+        masks[self._caps] = masks[self._geom]
+        for i,j in self._blocked:
+            masks[self._caps[i]] &= ~(2 << j)
+
+    def _join_contacts(self, time):
+        """Read only solved external contacts. One seed can join two supports."""
+        m, d = self.model, self.data
+        if self._blocked:
+            self._blocked = frozenset(e for e in self._blocked
+                                      if not seating.separated(m, d, self._body, self._geom, *e))
+            self._mask_caps()
+        self.presses = tuple(self.monitor.read(m, d, time))
+        changed = False
+        for p in self.presses:
+            if not p.accepted or p.joint.edge in self._blocked:
+                continue
+            edit = seating.merge(self.parts, self.layout, self.groups, self.fixed, p.joint)
+            if edit is None:
+                continue
+            layout, joints = edit
+            edges = tuple(j.edge for j in joints)
+            if self._blocked.intersection(edges):
+                continue
+            self._configure(self.engaged.union(edges), layout)
+            self.joins += (seating.JoinEvent(d.time, p, joints),)
+            self.events.append((d.time, "press", edges))
+            changed = True
+        return changed
+
+    def _separate(self, new):
+        if self.contact:
+            # A broken joint starts fully inserted. Restoring the cap immediately
+            # would launch the brick or create a new connection from the same press.
+            self._blocked = self._blocked.union(self.engaged - new)
+        self._configure(new)
 
     def _check_pose(self, i, j):
         d = self.data
@@ -201,6 +301,8 @@ class Assembly:
 
     def connect(self, *edges):
         """Seat all supplied lower/upper pairs at one boundary or leave the graph alone."""
+        if self.contact:
+            raise RuntimeError("Contact mode requires a measured press")
         if self.halted or self.progressive:
             raise RuntimeError("Restore a pre-overload checkpoint first")
         if not edges or not set(edges).issubset(self.possible):
@@ -220,7 +322,7 @@ class Assembly:
 
     def _change(self, new, action):
         prior = self.engaged
-        self._configure(new)
+        self._separate(new)
         self.events.append((self.data.time, action, tuple(sorted(prior ^ new))))
         self.last = None
         mj.mj_forward(self.model, self.data)
@@ -232,13 +334,21 @@ class Assembly:
         return Checkpoint(self.model, state, self.engaged, self.model.opt.timestep, self.checks,
                           self.unresolved, self.last, self.last_error, tuple(self.events),
                           self.first, self.progressive, self.halted, self.failures, self._schedule,
-                          tuple(self._group_since.items()))
+                          tuple(self._group_since.items()), self.layout, self.joins, self.presses,
+                          self._blocked, tuple(self.model.actuator_forcerange[6:, 1]),
+                          self.attempted, self.paused)
 
     def restore(self, saved):
         if saved.model is not self.model:
             raise ValueError("Restore a checkpoint from this assembly")
         self.model.opt.timestep = saved.timestep
+        self._blocked, self.layout = saved.blocked, saved.layout
         self._configure(saved.engaged)
+        self.joins, self.presses = saved.joins, saved.presses
+        self.attempted, self.paused = saved.attempted, saved.paused
+        if saved.finger_limits:
+            self.model.actuator_forcerange[6:, 1] = saved.finger_limits
+            self.model.actuator_forcerange[6:, 0] = -np.array(saved.finger_limits)
         self._group_since = dict(saved.group_since)
         mj.mj_setState(self.model, self.data, saved.state, mj.mjtState.mjSTATE_INTEGRATION)
         self.checks, self.unresolved = saved.checks, saved.unresolved
@@ -261,7 +371,7 @@ class Assembly:
         """Enable releases before loading. Restore a checkpoint to undo this choice."""
         if self.halted or self.unresolved or self.progressive:
             raise RuntimeError("Restore a clean pre-load checkpoint before arming collapse")
-        if not self.engaged:
+        if not self.engaged and not self.contact:
             raise ValueError("Seat at least one joint before arming collapse")
         self.progressive = True
 
@@ -281,7 +391,7 @@ class Assembly:
         before, welds = self.groups, set(self.welds)
         applied = tuple((i, tuple(row)) for i, row in
                         enumerate(self.data.xfrc_applied[self._body]) if row.any())
-        self._configure(self.engaged - removed)
+        self._separate(self.engaged - removed)
         self.failures += (Failure(
             self.data.time, self.model.opt.timestep, winners, before, self.groups,
             tuple(sorted(welds.difference(self.welds))), tuple(sorted(set(self.welds)-welds)),
@@ -323,12 +433,18 @@ class Assembly:
         internal[self._moving] = (inertia - d.qfrc_smooth - external)[self._dof]
         rotations = d.xmat[self._body].reshape(-1, 3, 3)
         internal[:, 3:] = np.einsum("ijk,ik->ij", rotations, internal[:, 3:])
+        if self.contact:
+            for group in self.components:
+                k = group.root
+                if self.layout[k].turn:
+                    rotations[k] = rotations[k] @ rotation(-self.layout[k].turn)
         if self.config.correct_moments:
             self._correct_moments(internal, rotations, link_rows)
         return evaluate(self.components, internal, rotations, time)
 
     def _tick(self):
         m, d = self.model, self.data
+        self.presses = ()
         time, schedule = d.time, self._schedule
         if schedule:
             if m.opt.timestep != schedule.timestep:
@@ -345,7 +461,7 @@ class Assembly:
         if self.last.errors:
             self.last_error = self.last
             self.unresolved += 1
-            if self.progressive:
+            if self.progressive or self.contact:
                 self.halted = True
                 return
         released = False
@@ -360,7 +476,8 @@ class Assembly:
                          or schedule.finished(d.time, self.groups, self.fixed)):
             self.load(schedule.index, (0, 0, 0))
             self._schedule = None
-        if released:
+        joined = self.contact and self._join_contacts(time)
+        if released or joined:
             # Preserve the solved sample above. Refresh contacts for the new graph.
             mj.mj_forward(m, d)
             if d.warning.number.any():

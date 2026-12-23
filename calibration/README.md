@@ -1,5 +1,9 @@
 # How much can a brick connection hold?
 
+[Contact and jaw builds](contact_builds/README.md) · [Results from 24 grip tests](contact_builds/study.csv) · [Record a new experiment](contact_builds/record.md)
+
+[Illustrated fidelity review](fidelity_review/README.md) · [Calibration steps and measurement sheets](fidelity_review/lab.md) · [Repeat the tests](fidelity_review/reproduce.md)
+
 A brick can hang past an edge because the studs grip the inside of the brick above. A weight at the far end tries to lift the other end off the studs. **Move the same weight twice as far from the edge and it has twice the turning effect.**
 
 In our first experiment, we fix the lower 2×4 brick, slide the upper one three columns across and press it fully into place. Two studs grip it. We add weight 20 mm past the edge. With RoBrickLab's dimensions, BrickSim predicts that **80 g holds and 82 g overloads the connection**.

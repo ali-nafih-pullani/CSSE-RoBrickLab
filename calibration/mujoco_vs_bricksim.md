@@ -1,5 +1,9 @@
 # RoBrickLab in MuJoCo and the full BrickSim simulator
 
+> The comparison below predates the [contact and jaw experiments](contact_builds/README.md). In the new mode RoBrickLab can discover and check joints while the arm moves. [See which comparisons passed](contact_builds/checks.md).
+
+This comparison covers Phase 7. The [updated review](fidelity_review/README.md) also tests the Phase 7.1 preset, the installed BrickSim contact checker and jaw pickup errors. All 27 preset drops finished on MuJoCo 3.4.0.
+
 **Choose RoBrickLab to investigate a particular joint or repeat a controlled load. Choose BrickSim to study how a robot discovers, makes and breaks connections during contact.** Both can simulate collapse. Only BrickSim has published physical tests for the assemblies in its benchmark. Our own validation is still open.
 
 [Try the live comparison of our two modes](../notebooks/09_phase6_vs_phase7.ipynb) · [Explore collapses](../notebooks/10_progressive_collapse.ipynb) · [See the BrickSim demonstrations](https://intelligent-control-lab.github.io/BrickSim/)

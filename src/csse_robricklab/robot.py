@@ -4,6 +4,10 @@ import mujoco as mj
 import numpy as np
 
 
+class Unreachable(ValueError):
+    """The arm could not reach a requested point from its current posture."""
+
+
 def solve_ik(model, seed, xyz, yaw=0.0):
     """Solve in a scratch state so planning never moves the live robot."""
     scratch = mj.MjData(model)
@@ -27,7 +31,7 @@ def solve_ik(model, seed, xyz, yaw=0.0):
         delta = arm.T @ np.linalg.solve(arm @ arm.T + 1e-5 * np.eye(6), error)
         scratch.qpos[:6] = np.clip(scratch.qpos[:6] + np.clip(delta, -.2, .2),
                                    *model.actuator_ctrlrange[:6].T)
-    raise ValueError(f"No reachable solution from this seed for {xyz}")
+    raise Unreachable(f"No reachable solution from this seed for {xyz}")
 
 
 def motion_steps(model, seconds):
@@ -64,14 +68,17 @@ def targets(model, data, xyz, duration, yaw=0.0, *, settle=.55):
         yield start + (goal - start) * (t * t * (3 - 2 * t))
 
 
-def move(model, data, xyz, duration, yaw=0.0, observe=None, *, weld=None):
+def move(model, data, xyz, duration, yaw=0.0, observe=None, *, weld=None, press=None):
     """Smooth joint targets, then hold still while the position servos settle."""
     for i, target in enumerate(targets(model, data, xyz, duration, yaw), 1):
+        time = data.time
         data.ctrl[:6] = target
         if weld is None:
             mj.mj_step(model, data)
         else:
             weld.step(data)
+        if press is not None and press.step(model, data, time):
+            break
         if observe and i % 20 == 0:
             observe(model, data)
     mj.mj_forward(model, data)
