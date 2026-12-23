@@ -2,7 +2,7 @@
 
 **Start here for new gripping experiments.** The simulated fingers can lift, slip, miss and connect in the wrong place. The robot can build a small bridge in one scene. The result tells you **which studs actually joined** and whether they stayed in place after the hand left.
 
-[What changed and how it was tested](checks.md) · [Settings and recording](record.md) · [Original review](../fidelity_review/README.md) · [Physical calibration](../fidelity_review/lab.md)
+[Expected accuracy and physical comparisons](accuracy.md) · [What changed and how it was tested](checks.md) · [Settings and recording](record.md) · [Original review](../fidelity_review/README.md) · [Physical calibration](../fidelity_review/lab.md)
 
 **Verified in MuJoCo 3.4.0.** All 184 tests passed. All four new notebooks ran in fresh kernels. The detector matched 12 archived BrickSim checker cases.
 

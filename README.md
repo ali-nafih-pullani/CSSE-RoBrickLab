@@ -12,7 +12,7 @@ CSSE RoBrickLab simulates a UR5e robot arm in MuJoCo. Sixteen notebooks cover mo
 
 **[Build with the two fingers](calibration/contact_builds/README.md)** in lessons 12–15. Try `./lab demo --mode contact --tool jaws --pick-mm 4 --correct-grasp` for one measured press. Earlier lessons keep their original settings.
 
-**[How close is this to BrickSim and real bricks?](calibration/fidelity_review/README.md)** See the illustrated experiments, [improvements for jaw builds](calibration/fidelity_review/plan.md) and [physical calibration guide](calibration/fidelity_review/lab.md).
+**[How close is this to BrickSim and real bricks?](calibration/contact_builds/accuracy.md)** See the [original illustrated review](calibration/fidelity_review/README.md), [improvements for jaw builds](calibration/fidelity_review/plan.md) and [physical calibration guide](calibration/fidelity_review/lab.md).
 
 [GitHub](https://github.com/ali-nafih-pullani/CSSE-RoBrickLab) · [Installation from scratch](README_INSTALL.md) · [Notebooks](#notebooks) · [Repository layout](#repository-layout) · [Viewer](#viewer)
 
